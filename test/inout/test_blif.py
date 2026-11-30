@@ -234,6 +234,13 @@ def test_blif_diagnostic_names_the_missing_driver(tmp_path: Path) -> None:
         read_blif(path)
 
 
+def test_blif_diagnostic_preserves_invalid_cover_bytes(tmp_path: Path) -> None:
+    path = tmp_path / "invalid-cover.blif"
+    path.write_bytes(b".model top\n.inputs a\n.outputs out\n.names a out\n1 \xff\n.end\n")
+    with pytest.raises(RuntimeError, match=r"\\xff"):
+        read_blif(path)
+
+
 def test_blif_input_can_be_declared_after_use(tmp_path: Path) -> None:
     path = tmp_path / "late-input.blif"
     path.write_text(".model top\n.inputs b\n.outputs y\n.names a b y\n10 1\n.inputs a\n.end\n", encoding="utf-8")

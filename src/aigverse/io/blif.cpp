@@ -239,8 +239,9 @@ named_klut read_blif(const std::filesystem::path& filename)
     if (result != lorina::return_code::success)
     {
         const nb::gil_scoped_acquire acquire;
-        PyErr_Format(PyExc_RuntimeError, "Error reading BLIF file: %s", consumer.first.c_str());
-        throw nb::python_error();
+        const nb::bytes              raw(consumer.first.data(), consumer.first.size());
+        const nb::str                message(raw.attr("decode")("utf-8", "backslashreplace"));
+        throw std::runtime_error(fmt::format("Error reading BLIF file: {}", message.c_str()));
     }
     named_klut ntk(network, source.model);
     ntk.foreach_pi([&](const auto n, const auto index) { ntk.set_name(n, source.inputs.at(index)); });
