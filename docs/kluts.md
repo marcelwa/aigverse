@@ -81,9 +81,10 @@ Node levels include dangling logic. Network depth is the maximum level reached b
 to each view, even though the nodes themselves are shared. Use `has_name` and `has_output_name` before querying
 optional names; querying a missing name raises `IndexError`.
 
-`DepthKlut.create_po()` refreshes the depth from all current outputs. For networks with many outputs, build them
-in a plain `Klut` and construct a `DepthKlut` afterward to compute depth once. Critical-path queries recompute
-output-cone metadata and are intended for individual queries rather than whole-network scans.
+`DepthKlut.create_po()` updates the depth for outputs appended since the view's last refresh, including those
+added through an alias. Critical-path queries compute membership from the current outputs and leave the cached
+depth unchanged. Concurrent queries can share a view. Synchronize network mutations and the construction, update,
+and destruction of depth or fanout views across all aliases.
 
 Native depth computation and BLIF writing use recursive traversals. Very deep chains can overflow the native
 stack and terminate the process. The limit depends on the platform and thread stack; there is no portable safe depth.
@@ -117,7 +118,9 @@ nodes are unnamed on import and their names are regenerated on export; the write
 The writer omits gates that do not reach an output and may add buffer LUTs for primary outputs. Round trips
 preserve interface behavior, not gate counts or node identities.
 The reader accepts `.model`, `.inputs`, `.outputs`, `.names`, and `.end`, comments, line continuations,
-and on-set or off-set covers. Gates can refer to inputs declared later. Names must be valid UTF-8 tokens.
+and on-set or off-set covers. LF and CRLF end a physical line. A bare carriage return separates tokens within a
+line. A blank or comment-only line ends a continuation. Gates can refer to inputs declared later.
+Names must be valid UTF-8 tokens.
 Malformed covers, missing drivers, cycles, latches, hierarchy, and library cells raise `RuntimeError`.
 
 Nonempty BLIF covers expand into dense LUT truth tables whose space grows exponentially with fanin count.

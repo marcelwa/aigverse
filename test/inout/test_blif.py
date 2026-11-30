@@ -219,6 +219,21 @@ def test_incomplete_blif_is_rejected(text: str, tmp_path: Path) -> None:
         read_blif(path)
 
 
+@pytest.mark.parametrize("newline", [b"\r\n", b"\n"])
+def test_blif_comment_with_ctrl_z(newline: bytes, tmp_path: Path) -> None:
+    path = tmp_path / "lines.blif"
+    path.write_bytes(newline.join([b".model top", b"# ignored\x1a comment", b".inputs a", b".outputs a", b".end"]))
+    ntk = read_blif(path)
+    assert ntk.get_name(ntk.pi_at(0)) == ntk.get_output_name(0) == "a"
+
+
+def test_blif_diagnostic_names_the_missing_driver(tmp_path: Path) -> None:
+    path = tmp_path / "missing-driver.blif"
+    path.write_text(".model top\n.outputs missing_é\n.end\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="undriven BLIF signal 'missing_é'"):
+        read_blif(path)
+
+
 def test_blif_input_can_be_declared_after_use(tmp_path: Path) -> None:
     path = tmp_path / "late-input.blif"
     path.write_text(".model top\n.inputs b\n.outputs y\n.names a b y\n10 1\n.inputs a\n.end\n", encoding="utf-8")

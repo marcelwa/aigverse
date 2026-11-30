@@ -119,18 +119,27 @@ class depth_klut final : public mockturtle::depth_view<klut>
 
     void refresh_depth()
     {
-        uint32_t output_depth = 0;
-        foreach_po([&](const auto f) { output_depth = std::max(output_depth, structural_level(f)); });
-        set_depth(output_depth);
+        // All aliases append to the same output list. Each view consumes its own unseen suffix.
+        for (; processed_outputs < num_pos(); ++processed_outputs)
+        {
+            set_depth(std::max(depth(), structural_level(po_at(processed_outputs))));
+        }
     }
 
-    bool on_critical_path(const uint64_t n)
+    [[nodiscard]] bool on_critical_path(const uint64_t n) const
     {
         // Native critical-path recomputation clears levels outside the output cones.
-        const depth_view output_view(static_cast<const klut&>(*this));
-        set_depth(output_view.depth());
+#ifdef NB_FREE_THREADED
+        const auto network = klut::clone();
+#else
+        const auto& network = static_cast<const klut&>(*this);
+#endif
+        const depth_view output_view(network);
         return output_view.is_on_critical_path(n);
     }
+
+  private:
+    uint32_t processed_outputs{};
 };
 
 template <typename View>
@@ -304,7 +313,15 @@ Raises:
                 {
                     std::vector<uint64_t> result;
                     result.reserve(ntk.num_gates());
-                    ntk.foreach_gate([&](const auto n) { result.push_back(n); });
+                    // A zero-fanin LUT is a constant. Checking fanin size avoids a PI list scan per node.
+                    ntk.foreach_node(
+                        [&](const auto n)
+                        {
+                            if (ntk.fanin_size(n) != 0)
+                            {
+                                result.push_back(n);
+                            }
+                        });
                     return result;
                 },
                 R"pb(Returns all LUT nodes in creation order.)pb")
@@ -450,7 +467,7 @@ Raises:
         [](const klut& ntk, const uint64_t n)
         {
             check_index(n, ntk.size());
-            return ntk.is_pi(n);
+            return !ntk.is_constant(n) && ntk.fanin_size(n) == 0;
         },
         nb::arg("n"), R"pb(Returns whether the node is a primary input.)pb");
     network.def(
@@ -458,7 +475,7 @@ Raises:
         [](const klut& ntk, const uint64_t n)
         {
             check_index(n, ntk.size());
-            return ntk.is_function(n);
+            return ntk.fanin_size(n) != 0;
         },
         nb::arg("n"), R"pb(Returns whether the node is a LUT gate.)pb");
     network.def(
@@ -555,7 +572,7 @@ The limit depends on the platform and thread stack.)pb");
             nb::arg("n"), R"pb(Returns the level of a node.)pb")
         .def(
             "is_on_critical_path",
-            [](depth_klut& ntk, const uint64_t n)
+            [](const depth_klut& ntk, const uint64_t n)
             {
                 check_index(n, ntk.size());
                 return ntk.on_critical_path(n);

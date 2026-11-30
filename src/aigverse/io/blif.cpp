@@ -13,12 +13,14 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <istream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <pyerrors.h>
@@ -39,18 +41,18 @@ bool valid_name(const std::string& name)
                                          });
 }
 
-void check_name_encoding(const std::vector<const std::string*>& names)
+void check_name_encoding(const std::unordered_set<std::string>& names)
 {
     if (names.empty())
     {
         return;
     }
     const nb::gil_scoped_acquire acquire;
-    for (const auto* name : names)
+    for (const auto& name : names)
     {
         try
         {
-            static_cast<void>(nb::str(name->data(), name->size()));
+            static_cast<void>(nb::str(name.data(), name.size()));
         }
         catch (const nb::python_error& error)
         {
@@ -74,13 +76,11 @@ struct blif_source
 blif_source validate_blif(std::istream& input)
 {
     // Enforce one complete flat model and normalize whitespace before native validation.
-    // ASCII identifiers avoid Lorina's locale-sensitive trimming of UTF-8 name bytes.
-    blif_source                                  source;
-    std::unordered_map<std::string, std::string> identifiers;
-    bool                                         ended = false;
-    std::string                                  continued;
-    std::string                                  input_line = ".inputs";
-    std::vector<const std::string*>              unicode_names;
+    blif_source                     source;
+    bool                            ended = false;
+    std::string                     continued;
+    std::string                     input_line = ".inputs";
+    std::unordered_set<std::string> unicode_names;
 
     const auto check_input_name = [&](const std::string& name)
     {
@@ -90,19 +90,14 @@ blif_source validate_blif(std::istream& input)
         }
         if (std::any_of(name.begin(), name.end(), [](const char c) { return static_cast<unsigned char>(c) >= 0x80; }))
         {
-            unicode_names.push_back(&name);
+            unicode_names.insert(name);
         }
     };
-    const auto identifier = [&](const std::string& name) -> const std::string&
+    const auto identifier = [&](const std::string& name)
     {
-        const auto [it, inserted] = identifiers.try_emplace(name);
-        if (inserted)
-        {
-            // Rehashing does not invalidate references to keys.
-            check_input_name(it->first);
-            it->second = fmt::format("s{}", identifiers.size());
-        }
-        return it->second;
+        check_input_name(name);
+        // ASCII delimiters protect UTF-8 bytes from Lorina's locale-sensitive end trimming.
+        return fmt::format("'{}'", name);
     };
 
     std::string line;
@@ -215,22 +210,37 @@ blif_source validate_blif(std::istream& input)
     return source;
 }
 
+struct blif_diagnostic final : lorina::diagnostic_consumer
+{
+    void handle_diagnostic(lorina::diagnostic_level, const std::string& message) const override
+    {
+        if (first.empty())
+        {
+            first = message;
+        }
+    }
+
+    mutable std::string first;
+};
+
 named_klut read_blif(const std::filesystem::path& filename)
 {
-    std::ifstream input(filename);
+    std::ifstream input(filename, std::ios::binary);
     if (!input)
     {
         throw std::runtime_error("Error opening BLIF file");
     }
     const auto                source = validate_blif(input);
     std::istringstream        normalized(source.text);
-    lorina::text_diagnostics  consumer;
+    blif_diagnostic           consumer;
     lorina::diagnostic_engine diag{&consumer};
     klut                      network;
     const auto result = lorina::read_blif_model(normalized, mockturtle::blif_reader<klut>(network), &diag);
     if (result != lorina::return_code::success)
     {
-        throw std::runtime_error("Error reading BLIF file");
+        const nb::gil_scoped_acquire acquire;
+        PyErr_Format(PyExc_RuntimeError, "Error reading BLIF file: %s", consumer.first.c_str());
+        throw nb::python_error();
     }
     named_klut ntk(network, source.model);
     ntk.foreach_pi([&](const auto n, const auto index) { ntk.set_name(n, source.inputs.at(index)); });

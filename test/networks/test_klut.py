@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import gc
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
 import pytest
@@ -270,6 +271,31 @@ def test_depth_output_after_alias_additions() -> None:
     later = original.create_pi()
     view.create_po(later)
     assert view.num_levels == 2
+
+
+def test_critical_path_queries_leave_shared_depth_unchanged() -> None:
+    original = Klut()
+    view = DepthKlut(original)
+    a = original.create_pi()
+    gate = original.create_not(a)
+    dangling = original.create_pi()
+    original.create_po(gate)
+    with ThreadPoolExecutor(4) as pool:
+        assert list(pool.map(view.is_on_critical_path, [a, gate, dangling] * 16)) == [True, True, False] * 16
+    assert view.num_levels == 0
+    view.update_levels()
+    assert view.num_levels == 1
+
+
+def test_gate_classification_with_interleaved_inputs() -> None:
+    ntk = Klut()
+    a = ntk.create_pi()
+    first = ntk.create_not(a)
+    b = ntk.create_pi()
+    second = ntk.create_and(first, b)
+    assert ntk.gates() == [first, second]
+    assert [n for n in ntk if ntk.is_pi(n)] == [a, b]
+    assert [n for n in ntk if ntk.is_function(n)] == ntk.gates()
 
 
 def test_fanout_view_callbacks_have_independent_lifetimes() -> None:
