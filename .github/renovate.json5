@@ -16,8 +16,12 @@
     "github-actions",
     "pre-commit",
     "pep621",
+    "pep723",
     "custom.regex",
   ],
+  pep723: {
+    managerFilePatterns: ["/\\.py$/"],
+  },
   customManagers: [
     {
       // Renovate has no native manager for CMake FetchContent, so the pinned
@@ -102,7 +106,8 @@
     },
     {
       matchManagers: [
-        "pep621"
+        "pep621",
+        "pep723"
       ],
       addLabels: [
         "dependencies",
@@ -171,6 +176,14 @@
         "patch"
       ],
       automerge: true
+    },
+    {
+      // Review shared NumPy floors together, including patch updates.
+      matchManagers: ["pep621", "pep723"],
+      matchPackageNames: ["numpy"],
+      groupName: "numpy dependency floors",
+      automerge: false,
+      prBodyNotes: ["Check that the example's NumPy minimum matches the project dependency floors."],
     }
   ]
 }
