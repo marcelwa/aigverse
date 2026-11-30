@@ -76,15 +76,15 @@ repos:
         additional_dependencies: ["repo-review[cli]"]
         priority: 0
 
-  # CMake format and lint the CMakeLists.txt files
-  - repo: https://github.com/cheshirekow/cmake-format-precommit
-    rev: v0.6.13
+  # Format CMake files
+  - repo: https://github.com/cmakefmt/cmakefmt
+    rev: v2.4.0
     hooks:
-      - id: cmake-format
-        additional_dependencies: [pyyaml]
+      - id: cmakefmt-fix
         types: [file]
         files: (\.cmake|CMakeLists.txt)(.in)?$
-        priority: 1
+        # Run after Prettier has finished formatting .cmakefmt.yaml.
+        priority: 2
 
   # clang-format the C++ part of the code base
   - repo: https://github.com/pre-commit/mirrors-clang-format
@@ -97,14 +97,14 @@ repos:
 
   # Ensure uv lock file is up-to-date
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.8
+    rev: 0.13.10
     hooks:
       - id: uv-lock
         priority: 0
 
   # Python linting using ruff
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.5
+    rev: v0.17.6
     hooks:
       - id: ruff-format
         priority: 1
@@ -114,7 +114,7 @@ repos:
 
   # Check Python types with ty
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v0.0.104
+    rev: v0.0.113
     hooks:
       - id: ty
         args: [--only-dev]
@@ -134,7 +134,7 @@ repos:
 
   # Also run Black on examples in the documentation
   - repo: https://github.com/adamchainz/blacken-docs
-    rev: 1.20.0
+    rev: 1.21.0
     hooks:
       - id: blacken-docs
         additional_dependencies: [black==24.*]
@@ -150,7 +150,7 @@ repos:
 
   # Format the pyproject.toml file
   - repo: https://github.com/tox-dev/pyproject-fmt
-    rev: v2.30.6
+    rev: v2.31.2
     hooks:
       - id: pyproject-fmt
         priority: 1
@@ -171,7 +171,7 @@ repos:
 
   # Check the pyproject.toml file
   - repo: https://github.com/henryiii/validate-pyproject-schema-store
-    rev: 2026.11.14
+    rev: 2026.11.27
     hooks:
       - id: validate-pyproject
         priority: 0
