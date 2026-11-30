@@ -21,6 +21,18 @@
   ],
   pep723: {
     managerFilePatterns: ["/\\.py$/"],
+    // Keep :ignoreModulesAndTests exclusions except examples, which contain PEP 723 scripts.
+    ignorePaths: [
+      "**/node_modules/**",
+      "**/bower_components/**",
+      "**/vendor/**",
+      "**/__tests__/**",
+      "**/test/**",
+      "**/tests/**",
+      "**/__fixtures__/**",
+      "**/.mise/locks/**",
+      "**/.config/mise/locks/**",
+    ],
   },
   customManagers: [
     {
