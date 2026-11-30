@@ -182,6 +182,7 @@
       matchManagers: ["pep621", "pep723"],
       matchPackageNames: ["numpy"],
       groupName: "numpy dependency floors",
+      groupSlug: "numpy-dependency-floors",
       automerge: false,
       prBodyNotes: ["Check that the example's NumPy minimum matches the project dependency floors."],
     }
