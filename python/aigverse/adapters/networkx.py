@@ -96,17 +96,8 @@ def to_networkx(
     # DepthAig writes traversal state; Aig(self) also deep-copies augmented views.
     depth_aig = DepthAig(Aig(self) if sysconfig.get_config_var("Py_GIL_DISABLED") else self) if levels else None
 
-    node_funcs = {}
-    graph_funcs = []
-
-    # Conditionally compute node truth tables if requested
-    if node_tts:
-        node_funcs = {node: np.array(tt, dtype=dtype) for node, tt in simulate_nodes(self).items()}
-        graph_funcs = [np.array(tt, dtype=dtype) for tt in simulate(self)]
-
-    # Conditionally compute graph output truth tables if requested
-    elif graph_tts:
-        graph_funcs = [np.array(tt, dtype=dtype) for tt in simulate(self)]
+    node_funcs = {node: np.array(tt, dtype=dtype) for node, tt in simulate_nodes(self).items()} if node_tts else {}
+    graph_funcs = [np.array(tt, dtype=dtype) for tt in simulate(self)] if node_tts or graph_tts else []
 
     # Initialize the networkx graph
     g = nx.DiGraph()
@@ -147,7 +138,7 @@ def to_networkx(
         g.add_node(node, **attrs)
 
     # Iterate over synthetic PO nodes
-    for po_idx, _po in enumerate(self.pos()):
+    for po_idx in range(self.num_pos):
         synth_node = po_idx + self.size
         attrs = {"index": synth_node}
 
@@ -163,11 +154,8 @@ def to_networkx(
         attrs["type"] = type_vec
         g.add_node(synth_node, **attrs)
 
-    # Export the AIG as an edge list
-    edges = self.to_edge_list()
-
-    # Iterate over all edges and add them to the graph
-    for src, tgt, weight in [(e.source, e.target, e.weight) for e in edges]:
+    for edge in self.to_edge_list():
+        src, tgt, weight = edge.source, edge.target, edge.weight
         # Assign one-hot encoded edge type based on inversion
         edge_type = edge_type_inverted if weight else edge_type_regular
         edge_attrs: dict[str, Any] = {"type": edge_type}
@@ -182,13 +170,10 @@ def to_networkx(
 
     # Add PO names as attributes on edges going to synthetic PO nodes
     if self_named is not None:
-        for po_idx, _ in enumerate(self_named.pos()):
-            synth_node = po_idx + self_named.size
-            po_output_name = self_named.get_output_name(po_idx) if self_named.has_output_name(po_idx) else ""
-
-            # Find all edges going into this synthetic PO node
-            for pred in g.predecessors(synth_node):
-                if po_output_name:
+        for po_idx in range(self_named.num_pos):
+            if self_named.has_output_name(po_idx) and (po_output_name := self_named.get_output_name(po_idx)):
+                synth_node = po_idx + self_named.size
+                for pred in g.predecessors(synth_node):
                     g.edges[pred, synth_node]["output_name"] = po_output_name
 
     return g

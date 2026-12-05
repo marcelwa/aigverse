@@ -10,6 +10,10 @@ releases may include breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- ⚡ Reduce temporary allocations when exporting an AIG with `to_networkx` ([#635]) ([**@marcelwa**])
+
 ### Fixed
 
 - 📝 Correct type annotations for filesystem paths and native network data, and declare the standard

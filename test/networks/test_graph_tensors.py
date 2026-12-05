@@ -14,8 +14,7 @@ if TYPE_CHECKING:
 
 def test_concurrent_level_exports(race_prone_aig: Aig) -> None:
     def export() -> NDArray[np.generic]:
-        tensors = race_prone_aig.to_graph_tensors(levels=True, fanouts=True, node_tts=True)
-        return np.from_dlpack(tensors["node_attr"])
+        return race_prone_aig.to_graph_tensors(levels=True, fanouts=True, node_tts=True)["node_attr"]
 
     expected = export()
     with ThreadPoolExecutor(8) as pool:
@@ -88,7 +87,7 @@ def test_to_graph_tensors_int_encoding_shapes(sample_aig: Aig) -> None:
 
     assert edge_index.ndim == 2
     assert edge_index.shape[0] == 2
-    assert edge_index.shape[1] == len(list(sample_aig.to_edge_list()))
+    assert edge_index.shape[1] == len(sample_aig.to_edge_list())
 
     assert edge_attr.ndim == 2
     assert edge_attr.shape[0] == edge_index.shape[1]
@@ -253,7 +252,7 @@ def test_to_graph_tensors_large_aig_shapes_and_dtypes(large_aig: Aig) -> None:
     edge_attr = np.from_dlpack(tensors["edge_attr"])
     node_attr = np.from_dlpack(tensors["node_attr"])
 
-    assert edge_index.shape == (2, len(list(large_aig.to_edge_list())))
+    assert edge_index.shape == (2, len(large_aig.to_edge_list()))
     assert edge_attr.shape == (edge_index.shape[1], 1)
     assert node_attr.shape[0] == large_aig.size + large_aig.num_pos
     assert node_attr.shape[1] == 6  # one-hot(4) + level + fanout
