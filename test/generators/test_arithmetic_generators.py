@@ -22,13 +22,13 @@ def test_rca_and_cla_implement_same_function() -> None:
     aig_ripple = ripple_carry_adder(2)
     aig_cla = carry_lookahead_adder(2)
 
-    assert equivalence_checking(aig_ripple, aig_cla)
+    assert equivalence_checking(aig_ripple, aig_cla) is True
 
 
 def test_sideways_sum_adder_two_bits_matches_half_adder(half_adder_reference: Aig) -> None:
     generated = sideways_sum_adder(2)
 
-    assert equivalence_checking(half_adder_reference, generated)
+    assert equivalence_checking(half_adder_reference, generated) is True
 
 
 def test_sideways_sum_adder_counts_ones_for_two_bits() -> None:
@@ -63,7 +63,7 @@ def test_ripple_carry_multiplier_two_bit_truth_tables() -> None:
 def test_ripple_carry_multiplier_one_bit_matches_and(one_bit_multiplier_reference: Aig) -> None:
     generated = ripple_carry_multiplier(1)
 
-    assert equivalence_checking(one_bit_multiplier_reference, generated)
+    assert equivalence_checking(one_bit_multiplier_reference, generated) is True
 
 
 def test_high_level_network_builders_have_expected_io_sizes() -> None:

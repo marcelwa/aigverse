@@ -30,7 +30,7 @@ def abc_available() -> None:
     """
     if is_available():
         return
-    if os.environ.get("AIGVERSE_REQUIRE_ABC"):
+    if os.environ.get("AIGVERSE_REQUIRE_ABC", ""):
         pytest.fail("AIGVERSE_REQUIRE_ABC is set, but no ABC binary was found")
     pytest.skip("no ABC binary found; set AIGVERSE_ABC or put `abc` on PATH")
 

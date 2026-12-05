@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar, cast
 
+from typing_extensions import override
+
 from ..networks import Aig, NamedAig, SequentialAig
 from ._binary import abc_binary, abc_rc, validate_binary
 from ._errors import AbcExecutionError, AbcTimeoutError
@@ -82,6 +84,7 @@ class Command:
     #: The command as ABC takes it, e.g. ``"rewrite -z"``.
     text: str
 
+    @override
     def __str__(self) -> str:
         """Renders the command in ABC's own syntax.
 
@@ -106,6 +109,7 @@ class CommandWrapper:
     ones plus the run parameters.
     """
 
+    @override
     def __repr__(self) -> str:
         """Renders the wrapper as the public name it is reached by.
 

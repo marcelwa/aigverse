@@ -127,22 +127,23 @@ class TestNetworkxAdapter:
                 assert data["level"] >= 0
 
     @staticmethod
-    def test_to_networkx_node_tts_and_graph_tts(simple_aig: Aig) -> None:
-        """Test node and graph truth tables as numpy arrays."""
-        g = simple_aig.to_networkx(node_tts=True, graph_tts=True)
+    @pytest.mark.parametrize(("node_tts", "graph_tts"), [(False, False), (True, False), (False, True), (True, True)])
+    def test_to_networkx_truth_tables(simple_aig: Aig, *, node_tts: bool, graph_tts: bool) -> None:
+        """Checks that node and graph truth tables can be requested independently."""
+        g = simple_aig.to_networkx(node_tts=node_tts, graph_tts=graph_tts)
 
-        # Graph function attribute
-        assert "function" in g.graph
-        assert isinstance(g.graph["function"], list)
-        for arr in g.graph["function"]:
-            assert isinstance(arr, np.ndarray)
-            assert arr.dtype == np.int8
-            assert arr.ndim == 1
-            assert set(arr).issubset({0, 1})
+        assert ("function" in g.graph) is graph_tts
+        if graph_tts:
+            assert isinstance(g.graph["function"], list)
+            for arr in g.graph["function"]:
+                assert isinstance(arr, np.ndarray)
+                assert arr.dtype == np.int8
+                assert arr.ndim == 1
+                assert set(arr).issubset({0, 1})
 
-        # Node function attribute
         for _n, data in g.nodes(data=True):
-            if "function" in data:
+            assert ("function" in data) is node_tts
+            if node_tts:
                 arr = data["function"]
                 assert isinstance(arr, np.ndarray)
                 assert arr.dtype == np.int8

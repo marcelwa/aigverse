@@ -1048,7 +1048,13 @@ def positive(value: str) -> int:
     return parsed
 
 
-def parse_args() -> argparse.Namespace:
+class _StudyArgs(argparse.Namespace):
+    """Parsed options for the recipe study."""
+
+    benchmarks: list[str] | None
+
+
+def parse_args() -> _StudyArgs:
     """Parse the command line.
 
     Returns:
@@ -1070,7 +1076,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--output", type=Path, default=Path("abc_recipe_study.png"), help="figure to write")
     parser.add_argument("--csv", type=Path, default=Path("abc_recipe_study.csv"), help="raw measurements to write")
-    return parser.parse_args()
+    return parser.parse_args(namespace=_StudyArgs())
 
 
 def main() -> int:
@@ -1094,7 +1100,7 @@ def main() -> int:
     print(f"     {abc.abc_version()}")
 
     selected: tuple[str, ...]
-    if args.benchmarks:
+    if args.benchmarks is not None:
         selected = tuple(args.benchmarks)
     elif args.quick:
         selected = QUICK_SET

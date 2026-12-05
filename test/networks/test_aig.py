@@ -275,7 +275,7 @@ def test_aig_copy_deepcopy(simple_and_aig: Aig, method: str) -> None:
 
     assert isinstance(clone, Aig)
     assert clone is not aig
-    assert equivalence_checking(aig, clone)
+    assert equivalence_checking(aig, clone) is True
 
     aig.create_pi()
     assert aig.size == 5
@@ -324,7 +324,7 @@ def test_cleanup_dangling(cleanup_dangling_reference_aig: Aig) -> None:
 
     assert aig.size == 8
 
-    assert equivalence_checking(cleaned, aig_copy)
+    assert equivalence_checking(cleaned, aig_copy) is True
 
     aig = cleanup_dangling(aig)
     assert aig.size == 5
@@ -341,7 +341,7 @@ def test_pickle_empty_aig() -> None:
     assert unpickled_aig.size == 1
     assert unpickled_aig.num_gates == 0
 
-    assert equivalence_checking(aig, unpickled_aig)
+    assert equivalence_checking(aig, unpickled_aig) is True
 
 
 def test_pickle_simple_aig(simple_and_aig: Aig) -> None:
@@ -355,7 +355,7 @@ def test_pickle_simple_aig(simple_and_aig: Aig) -> None:
     assert unpickled_aig.size == 4
     assert unpickled_aig.num_gates == 1
 
-    assert equivalence_checking(aig, unpickled_aig)
+    assert equivalence_checking(aig, unpickled_aig) is True
 
 
 def test_pickle_complex_aig(complex_mixed_logic_aig: Aig) -> None:
@@ -366,7 +366,7 @@ def test_pickle_complex_aig(complex_mixed_logic_aig: Aig) -> None:
     assert unpickled_aig.size == aig.size
     assert unpickled_aig.num_gates == aig.num_gates
 
-    assert equivalence_checking(aig, unpickled_aig)
+    assert equivalence_checking(aig, unpickled_aig) is True
 
 
 def test_pickle_multiple_aigs(simple_and_aig: Aig, simple_or_aig: Aig, simple_xor_aig: Aig) -> None:
@@ -377,9 +377,9 @@ def test_pickle_multiple_aigs(simple_and_aig: Aig, simple_or_aig: Aig, simple_xo
     pickled = pickle.dumps((aig1, aig2, aig3))
     unpickled_aig1, unpickled_aig2, unpickled_aig3 = pickle.loads(pickled)
 
-    assert equivalence_checking(aig1, unpickled_aig1)
-    assert equivalence_checking(aig2, unpickled_aig2)
-    assert equivalence_checking(aig3, unpickled_aig3)
+    assert equivalence_checking(aig1, unpickled_aig1) is True
+    assert equivalence_checking(aig2, unpickled_aig2) is True
+    assert equivalence_checking(aig3, unpickled_aig3) is True
 
 
 @pytest.mark.parametrize(

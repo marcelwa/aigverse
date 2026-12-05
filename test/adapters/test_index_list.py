@@ -139,7 +139,7 @@ def test_encode_decode_aig_with_inverted_signals(inverted_signals_aig: Aig) -> N
     assert aig2.num_pos == 2
     assert aig2.num_gates == 3
 
-    assert equivalence_checking(aig, aig2)
+    assert equivalence_checking(aig, aig2) is True
 
 
 def test_aig_index_list_methods() -> None:
