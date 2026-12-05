@@ -974,7 +974,7 @@ Returns:
                 throw nb::type_error(message.c_str());
             },
             R"pb(Sequential networks cannot be encoded as combinational index lists.)pb",
-            nb::sig("def to_index_list(self) -> NoReturn"))
+            nb::sig("@override\ndef to_index_list(self) -> NoReturn"))
         .def(
             "to_graph_tensors",
             [network_name](const SequentialNtk&, const aigverse::node_tensor_encoding,
@@ -990,7 +990,7 @@ Returns:
             nb::arg("edge_encoding") = aigverse::edge_tensor_encoding::BINARY, nb::kw_only(), nb::arg("levels") = true,
             nb::arg("fanouts") = false, nb::arg("node_tts") = false,
             R"pb(Sequential networks cannot be exported as combinational graph tensors.)pb",
-            nb::sig("def to_graph_tensors(self, node_encoding: NodeTensorEncoding = ..., edge_encoding: "
+            nb::sig("@override\ndef to_graph_tensors(self, node_encoding: NodeTensorEncoding = ..., edge_encoding: "
                     "EdgeTensorEncoding = ..., *, levels: bool = True, fanouts: bool = False, node_tts: bool = "
                     "False) -> NoReturn"))
         .def(
@@ -1004,7 +1004,7 @@ Returns:
                 throw nb::value_error(message.c_str());
             },
             R"pb(Sequential networks are not pickleable via combinational index-list state.)pb",
-            nb::sig("def __getstate__(self) -> NoReturn"))
+            nb::sig("@override\ndef __getstate__(self) -> NoReturn"))
         .def(
             "__setstate__",
             [network_name](SequentialNtk&, const nb::object&) -> void
@@ -1016,7 +1016,7 @@ Returns:
                 throw nb::value_error(message.c_str());
             },
             R"pb(Sequential networks cannot be restored from combinational index-list state.)pb", nb::arg("state"),
-            nb::sig("def __setstate__(self, state: object) -> NoReturn"))
+            nb::sig("@override\ndef __setstate__(self, state: object) -> NoReturn"))
         .def(
             "to_edge_list",
             [](const SequentialNtk& ntk, const int64_t regular_weight = 0, const int64_t inverted_weight = 1)

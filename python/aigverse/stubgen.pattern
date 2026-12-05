@@ -1,9 +1,5 @@
-^aigverse\.algorithms\.__prefix__$:
-    from typing import Literal
-
 ^aigverse\.networks\.__prefix__$:
-    from typing import TYPE_CHECKING, NoReturn
-    \from typing import Any
+    \from typing import TYPE_CHECKING, Any, NoReturn
     \from typing_extensions import override
 
     if TYPE_CHECKING:
@@ -11,6 +7,7 @@
         import numpy as np
 
 ^aigverse\.algorithms\.balancing$:
+    \from typing import Literal
     def balancing(
         ntk: aigverse.networks.Aig,
         *,
@@ -24,10 +21,7 @@
     ) -> aigverse.networks.Aig:
         \doc
 
-^aigverse\.networks\.Aig\.to_index_list$:
-    def to_index_list(self) -> AigIndexList:
-        \doc
-
+^aigverse\.networks\.Aig\.__suffix__$:
     if TYPE_CHECKING:
         def to_networkx(
             self,
@@ -96,12 +90,12 @@
                     PO nodes (only for :class:`~aigverse.NamedAig`).
             """
 
-^aigverse\.networks\.(AigSignal|AigEdge)\.(__eq__|__ne__)$:
+^aigverse\.(?:networks\.(?:AigSignal|AigEdge)|utils\.TruthTable)\.(__eq__|__ne__)$:
     @override
-    def \2(self, other: object) -> bool:
+    def \1(self, other: object) -> bool:
         \doc
 
-^aigverse\.networks\.AigSignal\.__hash__$:
+^aigverse\.(?:networks\.AigSignal|utils\.TruthTable)\.__hash__$:
     @override
     def __hash__(self) -> int:
         \doc
@@ -177,11 +171,6 @@
     def pi_index(self, n: int) -> int:
         \doc
 
-^aigverse\.networks\.SequentialAig\.(to_index_list|__getstate__)$:
-    @override
-    def \1(self) -> NoReturn:
-        \doc
-
 ^aigverse\.networks\.Aig\.to_graph_tensors$:
     def to_graph_tensors(
         self,
@@ -192,24 +181,6 @@
         fanouts: bool = False,
         node_tts: bool = False,
     ) -> dict[str, np.ndarray[tuple[int, int], np.dtype[Any]]]:
-        \doc
-
-^aigverse\.networks\.SequentialAig\.to_graph_tensors$:
-    @override
-    def to_graph_tensors(
-        self,
-        node_encoding: NodeTensorEncoding = ...,
-        edge_encoding: EdgeTensorEncoding = ...,
-        *,
-        levels: bool = True,
-        fanouts: bool = False,
-        node_tts: bool = False,
-    ) -> NoReturn:
-        \doc
-
-^aigverse\.networks\.SequentialAig\.__setstate__$:
-    @override
-    def __setstate__(self, state: object) -> NoReturn:
         \doc
 
 ^aigverse\.networks\.SequentialAig\.to_edge_list$:
@@ -232,18 +203,8 @@
     \from typing import Any
     \from typing_extensions import override
 
-^aigverse\.utils\.TruthTable\.(__eq__|__ne__)$:
-    @override
-    def \1(self, other: object) -> bool:
-        \doc
-
 ^aigverse\.utils\.TruthTable\.__deepcopy__$:
     def __deepcopy__(self, arg: dict[int, Any], /) -> TruthTable:
-        \doc
-
-^aigverse\.utils\.TruthTable\.__hash__$:
-    @override
-    def __hash__(self) -> int:
         \doc
 
 ^aigverse\.utils\.TruthTable\.__getstate__$:
@@ -257,32 +218,20 @@
 
 ^aigverse\.io\.__prefix__$:
     \import os
-    \from typing import overload
     \import aigverse.networks
 
-    _Path = str | bytes | os.PathLike[str | bytes]
-
 ^aigverse\.io\.(read_(?:ascii_)?aiger_into_aig|read_verilog_into_aig)$:
-    def \1(filename: _Path) -> aigverse.networks.NamedAig:
+    def \1(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedAig:
         \doc
 
 ^aigverse\.io\.(read_(?:ascii_)?aiger_into_sequential_aig)$:
-    def \1(filename: _Path) -> aigverse.networks.SequentialAig:
+    def \1(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.SequentialAig:
         \doc
 
 ^aigverse\.io\.read_pla_into_aig$:
-    def read_pla_into_aig(filename: _Path) -> aigverse.networks.Aig:
+    def read_pla_into_aig(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.Aig:
         \doc
 
-^aigverse\.io\.write_aiger$:
-    @overload
-    def write_aiger(ntk: aigverse.networks.SequentialAig, filename: _Path) -> None: ...
-    @overload
-    def write_aiger(ntk: aigverse.networks.NamedAig, filename: _Path) -> None: ...
-    @overload
-    def write_aiger(ntk: aigverse.networks.Aig, filename: _Path) -> None:
-        \doc
-
-^aigverse\.io\.(write_verilog|write_dot)$:
-    def \1(ntk: aigverse.networks.Aig, filename: _Path) -> None:
+^aigverse\.io\.(write_aiger|write_verilog|write_dot)$:
+    def \1(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[str | bytes]) -> None:
         \doc
