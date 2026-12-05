@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
+from .._typing import override
 from ._options import check_option
 from ._runner import AigT, Command, CommandWrapper, run_script
 
@@ -46,6 +47,7 @@ class Balance(CommandWrapper):
     """Runs ABC's ``balance`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         minimize_levels: bool = True,
@@ -124,6 +126,7 @@ class Rewrite(CommandWrapper):
     """Runs ABC's ``rewrite`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(*, preserve_levels: bool = True, zero_cost: bool = False) -> Command:
         """Builds ABC's ``rewrite`` command without running it.
 
@@ -181,6 +184,7 @@ class Refactor(CommandWrapper):
     """Runs ABC's ``refactor`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         max_support: int | None = None,
@@ -276,6 +280,7 @@ class Resub(CommandWrapper):
     """Runs ABC's ``resub`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         max_cut_size: int | None = None,
@@ -393,6 +398,7 @@ class Orchestrate(CommandWrapper):
     """Runs ABC's ``orchestrate`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         max_cut_size: int | None = None,

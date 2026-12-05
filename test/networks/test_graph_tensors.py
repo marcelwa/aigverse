@@ -1,23 +1,28 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
 
 from aigverse.networks import Aig, EdgeTensorEncoding, NodeTensorEncoding
 
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
 
 def test_concurrent_level_exports(race_prone_aig: Aig) -> None:
-    def export() -> list[list[float]]:
+    def export() -> NDArray[np.generic]:
         tensors = race_prone_aig.to_graph_tensors(levels=True, fanouts=True, node_tts=True)
-        return np.from_dlpack(tensors["node_attr"]).tolist()
+        return np.from_dlpack(tensors["node_attr"])
 
     expected = export()
     with ThreadPoolExecutor(8) as pool:
         results = [future.result() for future in [pool.submit(export) for _ in range(32)]]
 
-    assert results == [expected] * 32
+    for result in results:
+        assert np.array_equal(result, expected)
 
 
 @pytest.fixture

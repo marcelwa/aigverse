@@ -25,12 +25,12 @@ def _default_cache() -> Path:
         The default cache directory. It is not created here.
     """
     if sys.platform == "win32":
-        base = os.environ.get("LOCALAPPDATA")
+        base = os.environ.get("LOCALAPPDATA", "")
         root = Path(base) if base else Path.home() / "AppData" / "Local"
     elif sys.platform == "darwin":
         root = Path.home() / "Library" / "Caches"
     else:
-        base = os.environ.get("XDG_CACHE_HOME")
+        base = os.environ.get("XDG_CACHE_HOME", "")
         root = Path(base) if base else Path.home() / ".cache"
 
     return root / "aigverse" / "benchmarks"
@@ -72,7 +72,7 @@ def benchmark_cache() -> Path:
     if _override is not None:
         return _override
 
-    configured = os.environ.get(CACHE_ENV_VAR)
+    configured = os.environ.get(CACHE_ENV_VAR, "")
     if configured:
         return Path(configured).expanduser().resolve()
 

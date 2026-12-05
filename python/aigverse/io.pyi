@@ -4,11 +4,13 @@ The module contains readers and writers for common file formats in the domain.
 """
 
 import os
-from typing import overload
+from typing import TypeAlias, overload
 
 import aigverse.networks
 
-def read_aiger_into_aig(filename: str | os.PathLike) -> aigverse.networks.NamedAig:
+_Path: TypeAlias = str | bytes | os.PathLike[str | bytes]
+
+def read_aiger_into_aig(filename: _Path) -> aigverse.networks.NamedAig:
     """Reads a binary AIGER file into a logic network.
 
     Args:
@@ -23,7 +25,7 @@ def read_aiger_into_aig(filename: str | os.PathLike) -> aigverse.networks.NamedA
             or `read_ascii_aiger_into_sequential_aig` instead.
     """
 
-def read_ascii_aiger_into_aig(filename: str | os.PathLike) -> aigverse.networks.NamedAig:
+def read_ascii_aiger_into_aig(filename: _Path) -> aigverse.networks.NamedAig:
     """Reads an ASCII AIGER file into a logic network.
 
     Args:
@@ -38,7 +40,7 @@ def read_ascii_aiger_into_aig(filename: str | os.PathLike) -> aigverse.networks.
             or `read_ascii_aiger_into_sequential_aig` instead.
     """
 
-def read_aiger_into_sequential_aig(filename: str | os.PathLike) -> aigverse.networks.SequentialAig:
+def read_aiger_into_sequential_aig(filename: _Path) -> aigverse.networks.SequentialAig:
     """Reads a binary AIGER file into a logic network.
 
     Args:
@@ -51,7 +53,7 @@ def read_aiger_into_sequential_aig(filename: str | os.PathLike) -> aigverse.netw
         RuntimeError: If parsing the AIGER file fails.
     """
 
-def read_ascii_aiger_into_sequential_aig(filename: str | os.PathLike) -> aigverse.networks.SequentialAig:
+def read_ascii_aiger_into_sequential_aig(filename: _Path) -> aigverse.networks.SequentialAig:
     """Reads an ASCII AIGER file into a logic network.
 
     Args:
@@ -65,11 +67,11 @@ def read_ascii_aiger_into_sequential_aig(filename: str | os.PathLike) -> aigvers
     """
 
 @overload
-def write_aiger(ntk: aigverse.networks.SequentialAig, filename: str | os.PathLike) -> None: ...
+def write_aiger(ntk: aigverse.networks.SequentialAig, filename: _Path) -> None: ...
 @overload
-def write_aiger(ntk: aigverse.networks.NamedAig, filename: str | os.PathLike) -> None: ...
+def write_aiger(ntk: aigverse.networks.NamedAig, filename: _Path) -> None: ...
 @overload
-def write_aiger(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> None:
+def write_aiger(ntk: aigverse.networks.Aig, filename: _Path) -> None:
     """Writes a logic network to a binary AIGER file.
 
     Args:
@@ -77,7 +79,7 @@ def write_aiger(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> None
             filename: Destination path for the AIGER file.
     """
 
-def read_pla_into_aig(filename: str | os.PathLike) -> aigverse.networks.Aig:
+def read_pla_into_aig(filename: _Path) -> aigverse.networks.Aig:
     """Reads a PLA file into a logic network.
 
     Args:
@@ -90,7 +92,7 @@ def read_pla_into_aig(filename: str | os.PathLike) -> aigverse.networks.Aig:
         RuntimeError: If parsing the PLA file fails.
     """
 
-def read_verilog_into_aig(filename: str | os.PathLike) -> aigverse.networks.NamedAig:
+def read_verilog_into_aig(filename: _Path) -> aigverse.networks.NamedAig:
     """Reads a synthesized gate-level Verilog netlist into a logic network.
 
     The file must contain a module named ``top``.
@@ -107,7 +109,7 @@ def read_verilog_into_aig(filename: str | os.PathLike) -> aigverse.networks.Name
         IndexError: If an arithmetic literal or its width is out of range.
     """
 
-def write_verilog(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> None:
+def write_verilog(ntk: aigverse.networks.Aig, filename: _Path) -> None:
     """Writes a logic network to a Verilog netlist.
 
     Args:
@@ -115,7 +117,7 @@ def write_verilog(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> No
             filename: Destination path for the Verilog file.
     """
 
-def write_dot(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> None:
+def write_dot(ntk: aigverse.networks.Aig, filename: _Path) -> None:
     """Writes a logic network to a Graphviz DOT file for visualization.
 
     Args:

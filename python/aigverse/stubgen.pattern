@@ -3,6 +3,8 @@
 
 ^aigverse\.networks\.__prefix__$:
     from typing import TYPE_CHECKING, NoReturn
+    \from typing import Any
+    \from aigverse._typing import override
 
     if TYPE_CHECKING:
         import networkx as nx
@@ -93,3 +95,194 @@
                 - name (str, optional): Signal name or primary output name for edges to synthetic
                     PO nodes (only for :class:`~aigverse.NamedAig`).
             """
+
+^aigverse\.networks\.(AigSignal|AigEdge)\.(__eq__|__ne__)$:
+    @override
+    def \2(self, other: object) -> bool:
+        \doc
+
+^aigverse\.networks\.AigSignal\.__hash__$:
+    @override
+    def __hash__(self) -> int:
+        \doc
+
+^aigverse\.networks\.(NamedAig|DepthAig|FanoutAig|SequentialAig)\.(clone|__copy__)$:
+    @override
+    def \2(self) -> \1:
+        \doc
+
+^aigverse\.networks\.(NamedAig|DepthAig|FanoutAig|SequentialAig)\.__deepcopy__$:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> \1:
+        \doc
+
+^aigverse\.networks\.(Aig|AigCut)\.__deepcopy__$:
+    def __deepcopy__(self, memo: dict[int, Any]) -> \1:
+        \doc
+
+^aigverse\.networks\.Aig\.__getstate__$:
+    @override
+    def __getstate__(self) -> tuple[list[int]]:
+        \doc
+
+^aigverse\.networks\.NamedAig\.create_pi$:
+    @override
+    def create_pi(self, name: str = "") -> AigSignal:
+        \doc
+
+^aigverse\.networks\.NamedAig\.create_po$:
+    @override
+    def create_po(self, f: AigSignal, name: str = "") -> int:
+        \doc
+
+^aigverse\.networks\.(DepthAig|SequentialAig)\.create_po$:
+    @override
+    def create_po(self, f: AigSignal) -> int:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.create_pi$:
+    @override
+    def create_pi(self) -> AigSignal:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.is_combinational$:
+    @property
+    @override
+    def is_combinational(self) -> bool:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.is_pi$:
+    @override
+    def is_pi(self, n: int) -> bool:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.(num_pis|num_pos)$:
+    @property
+    @override
+    def \1(self) -> int:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.pi_at$:
+    @override
+    def pi_at(self, index: int) -> int:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.po_at$:
+    @override
+    def po_at(self, index: int) -> AigSignal:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.pi_index$:
+    @override
+    def pi_index(self, n: int) -> int:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.(to_index_list|__getstate__)$:
+    @override
+    def \1(self) -> NoReturn:
+        \doc
+
+^aigverse\.networks\.Aig\.to_graph_tensors$:
+    def to_graph_tensors(
+        self,
+        node_encoding: NodeTensorEncoding = ...,
+        edge_encoding: EdgeTensorEncoding = ...,
+        *,
+        levels: bool = True,
+        fanouts: bool = False,
+        node_tts: bool = False,
+    ) -> dict[str, np.ndarray[tuple[int, int], np.dtype[Any]]]:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.to_graph_tensors$:
+    @override
+    def to_graph_tensors(
+        self,
+        node_encoding: NodeTensorEncoding = ...,
+        edge_encoding: EdgeTensorEncoding = ...,
+        *,
+        levels: bool = True,
+        fanouts: bool = False,
+        node_tts: bool = False,
+    ) -> NoReturn:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.__setstate__$:
+    @override
+    def __setstate__(self, state: object) -> NoReturn:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.to_edge_list$:
+    @override
+    def to_edge_list(self, regular_weight: int = 0, inverted_weight: int = 1) -> AigEdgeList:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.pis$:
+    @override
+    def pis(self) -> list[int]:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.pos$:
+    @override
+    def pos(self) -> list[AigSignal]:
+        \doc
+
+^aigverse\.utils\.__prefix__$:
+    \from collections.abc import Sequence
+    \from typing import Any
+    \from aigverse._typing import override
+
+^aigverse\.utils\.TruthTable\.(__eq__|__ne__)$:
+    @override
+    def \1(self, other: object) -> bool:
+        \doc
+
+^aigverse\.utils\.TruthTable\.__deepcopy__$:
+    def __deepcopy__(self, arg: dict[int, Any], /) -> TruthTable:
+        \doc
+
+^aigverse\.utils\.TruthTable\.__hash__$:
+    @override
+    def __hash__(self) -> int:
+        \doc
+
+^aigverse\.utils\.TruthTable\.__getstate__$:
+    @override
+    def __getstate__(self) -> tuple[int, list[int]]:
+        \doc
+
+^aigverse\.utils\.TruthTable\.__setstate__$:
+    def __setstate__(self, state: tuple[int, Sequence[int]]) -> None:
+        \doc
+
+^aigverse\.io\.__prefix__$:
+    \import os
+    \from typing import overload
+    \import aigverse.networks
+
+    _Path = str | bytes | os.PathLike[str | bytes]
+
+^aigverse\.io\.(read_(?:ascii_)?aiger_into_aig|read_verilog_into_aig)$:
+    def \1(filename: _Path) -> aigverse.networks.NamedAig:
+        \doc
+
+^aigverse\.io\.(read_(?:ascii_)?aiger_into_sequential_aig)$:
+    def \1(filename: _Path) -> aigverse.networks.SequentialAig:
+        \doc
+
+^aigverse\.io\.read_pla_into_aig$:
+    def read_pla_into_aig(filename: _Path) -> aigverse.networks.Aig:
+        \doc
+
+^aigverse\.io\.write_aiger$:
+    @overload
+    def write_aiger(ntk: aigverse.networks.SequentialAig, filename: _Path) -> None: ...
+    @overload
+    def write_aiger(ntk: aigverse.networks.NamedAig, filename: _Path) -> None: ...
+    @overload
+    def write_aiger(ntk: aigverse.networks.Aig, filename: _Path) -> None:
+        \doc
+
+^aigverse\.io\.(write_verilog|write_dot)$:
+    def \1(ntk: aigverse.networks.Aig, filename: _Path) -> None:
+        \doc

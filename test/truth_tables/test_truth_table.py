@@ -461,12 +461,13 @@ def test_pickle_list() -> None:
     pickled_list = pickle.dumps(tts_original)
 
     # Unpickle the list
-    tts_unpickled: list[TruthTable] = pickle.loads(pickled_list)
+    tts_unpickled: object = pickle.loads(pickled_list)
 
     # Check for equivalence
     assert isinstance(tts_unpickled, list)
     assert len(tts_original) == len(tts_unpickled)
     for tt_orig, tt_unp in zip(tts_original, tts_unpickled, strict=False):
+        assert isinstance(tt_unp, TruthTable)
         assert tt_orig == tt_unp
         assert tt_orig.to_binary() == tt_unp.to_binary()
 

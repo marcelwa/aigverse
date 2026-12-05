@@ -93,10 +93,8 @@ def to_networkx(
     # Check if this is a NamedAig
     self_named = self if isinstance(self, NamedAig) else None
 
-    # Conditionally compute levels if requested
-    if levels:
-        # DepthAig writes traversal state; Aig(self) also deep-copies augmented views.
-        depth_aig = DepthAig(Aig(self) if sysconfig.get_config_var("Py_GIL_DISABLED") else self)
+    # DepthAig writes traversal state; Aig(self) also deep-copies augmented views.
+    depth_aig = DepthAig(Aig(self) if sysconfig.get_config_var("Py_GIL_DISABLED") else self) if levels else None
 
     node_funcs = {}
     graph_funcs = []
@@ -118,7 +116,7 @@ def to_networkx(
     g.graph["num_pis"] = self.num_pis
     g.graph["num_pos"] = self.num_pos
     g.graph["num_gates"] = self.num_gates
-    if levels:
+    if depth_aig is not None:
         g.graph["levels"] = depth_aig.num_levels + 1  # + 1 for the PO level
     if graph_tts:
         g.graph["function"] = graph_funcs
@@ -138,7 +136,7 @@ def to_networkx(
         else:  # is gate
             type_vec = node_type_gate
 
-        if levels:
+        if depth_aig is not None:
             attrs["level"] = depth_aig.level(node)
         if fanouts:
             attrs["fanouts"] = self.fanout_size(node)
@@ -155,7 +153,7 @@ def to_networkx(
 
         # Synthetic PO attributes
         type_vec = node_type_po
-        if levels:
+        if depth_aig is not None:
             attrs["level"] = depth_aig.num_levels + 1
         if fanouts:
             attrs["fanouts"] = 0
@@ -186,7 +184,7 @@ def to_networkx(
     if self_named is not None:
         for po_idx, _ in enumerate(self_named.pos()):
             synth_node = po_idx + self_named.size
-            po_output_name = self_named.get_output_name(po_idx) if self_named.has_output_name(po_idx) else None
+            po_output_name = self_named.get_output_name(po_idx) if self_named.has_output_name(po_idx) else ""
 
             # Find all edges going into this synthetic PO node
             for pred in g.predecessors(synth_node):
