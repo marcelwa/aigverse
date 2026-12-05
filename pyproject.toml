@@ -49,7 +49,10 @@ dynamic = [ "import-names", "import-namespaces", "version" ]
 # Split-mode extensions resolve the compiled nanobind backend at import time.
 # Never pin or upper-bound it: two projects pinning different versions could not
 # be installed together.
-dependencies = [ "nanobind-backend>=1.0" ]
+dependencies = [
+    "nanobind-backend>=1.0",
+    "typing-extensions>=4.14", # Earlier releases import typing.no_type_check_decorator, removed in Python 3.15.
+]
 
 [[project.authors]]
 name = "Marcel Walter"

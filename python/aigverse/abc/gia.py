@@ -44,7 +44,8 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, overload
 
-from .._typing import override
+from typing_extensions import override
+
 from ._batch import run_many as _base_run_many
 from ._errors import AbcExecutionError, AbcTimeoutError
 from ._options import check_option

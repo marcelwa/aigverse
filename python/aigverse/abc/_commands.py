@@ -22,7 +22,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from .._typing import override
+from typing_extensions import override
+
 from ._options import check_option
 from ._runner import AigT, Command, CommandWrapper, run_script
 

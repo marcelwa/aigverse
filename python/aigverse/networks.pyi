@@ -8,7 +8,7 @@ import enum
 from collections.abc import Iterator, Sequence
 from typing import TYPE_CHECKING, Any, NoReturn, overload
 
-from aigverse._typing import override
+from typing_extensions import override
 
 if TYPE_CHECKING:
     import networkx as nx

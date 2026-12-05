@@ -30,6 +30,7 @@ name = "aigverse"
 source = { editable = "." }
 dependencies = [
     { name = "nanobind-backend" },
+    { name = "typing-extensions" },
 ]
 
 [package.optional-dependencies]
@@ -127,6 +128,7 @@ requires-dist = [
     { name = "numpy", marker = "python_full_version >= '3.14' and extra == 'adapters'", specifier = ">=2.3.2" },
     { name = "numpy", marker = "python_full_version >= '3.15' and extra == 'adapters'", specifier = ">=2.5.2" },
     { name = "numpy", marker = "extra == 'adapters'", specifier = ">=1.23.2" },
+    { name = "typing-extensions", specifier = ">=4.14" },
 ]
 provides-extras = ["adapters"]
 

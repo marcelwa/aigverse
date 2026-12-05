@@ -12,7 +12,8 @@ releases may include breaking changes.
 
 ### Fixed
 
-- 📝 Correct type annotations for filesystem paths and native network data ([#635]) ([**@marcelwa**])
+- 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
+  typing backport ([#635]) ([**@marcelwa**])
 
 ## [0.1.8] - 2026-11-24
 

@@ -3,7 +3,7 @@
 from collections.abc import Iterator, Sequence
 from typing import Any
 
-from aigverse._typing import override
+from typing_extensions import override
 
 class TruthTable:
     """Represents a dynamic Boolean truth table."""

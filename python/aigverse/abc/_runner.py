@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar, cast
 
-from .._typing import override
+from typing_extensions import override
+
 from ..networks import Aig, NamedAig, SequentialAig
 from ._binary import abc_binary, abc_rc, validate_binary
 from ._errors import AbcExecutionError, AbcTimeoutError

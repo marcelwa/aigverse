@@ -4,7 +4,7 @@
 ^aigverse\.networks\.__prefix__$:
     from typing import TYPE_CHECKING, NoReturn
     \from typing import Any
-    \from aigverse._typing import override
+    \from typing_extensions import override
 
     if TYPE_CHECKING:
         import networkx as nx
@@ -230,7 +230,7 @@
 ^aigverse\.utils\.__prefix__$:
     \from collections.abc import Sequence
     \from typing import Any
-    \from aigverse._typing import override
+    \from typing_extensions import override
 
 ^aigverse\.utils\.TruthTable\.(__eq__|__ne__)$:
     @override
