@@ -171,6 +171,11 @@
     def pi_index(self, n: int) -> int:
         \doc
 
+^aigverse\.networks\.SequentialAig\.(to_index_list|__getstate__)$:
+    @override
+    def \1(self) -> NoReturn:
+        \doc
+
 ^aigverse\.networks\.Aig\.to_graph_tensors$:
     def to_graph_tensors(
         self,
@@ -181,6 +186,24 @@
         fanouts: bool = False,
         node_tts: bool = False,
     ) -> dict[str, np.ndarray[tuple[int, int], np.dtype[Any]]]:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.to_graph_tensors$:
+    @override
+    def to_graph_tensors(
+        self,
+        node_encoding: NodeTensorEncoding = ...,
+        edge_encoding: EdgeTensorEncoding = ...,
+        *,
+        levels: bool = True,
+        fanouts: bool = False,
+        node_tts: bool = False,
+    ) -> NoReturn:
+        \doc
+
+^aigverse\.networks\.SequentialAig\.__setstate__$:
+    @override
+    def __setstate__(self, state: object) -> NoReturn:
         \doc
 
 ^aigverse\.networks\.SequentialAig\.to_edge_list$:
