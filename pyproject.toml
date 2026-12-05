@@ -18,7 +18,7 @@ keywords = [
     "logic",
     "machine learning",
     "optimization",
-    "synthesis"
+    "synthesis",
 ]
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
