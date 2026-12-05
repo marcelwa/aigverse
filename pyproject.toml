@@ -126,7 +126,7 @@ cpp-lint = [
     # `clang-tidy` is the wheel that ships the binary -- pinned together so a local run
     # reports what `.github/workflows/cpp-linter.yml` reports. Bump them with the action.
     { include-group = "build" },
-    "clang-tidy==23.1.4",
+    "clang-tidy==23.1.6",
     "cpp-linter==1.16.1",
 ]
 examples = [
