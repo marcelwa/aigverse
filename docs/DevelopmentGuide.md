@@ -508,6 +508,9 @@ There are two ways of using these hooks:
   $ nox -s lint
   ```
 
+  If `nox -s lint` still uses an older prek after you upgrade your regular installation,
+  run `nox --reuse-venv=never -s lint` once to recreate the lint environment.
+
   :::{note}
   If you don't want to use `nox`, you can also run the hooks directly using `prek`.
 
