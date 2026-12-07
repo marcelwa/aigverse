@@ -4,7 +4,8 @@
 #
 # To install or update prek and set up hooks for commits:
 #
-#     uv tool install --upgrade prek
+#     uv tool install --upgrade prek  # if installed with uv
+#     pipx upgrade prek              # if installed with pipx
 #     prek install
 #
 
@@ -80,11 +81,14 @@ repos:
         additional_dependencies: ["repo-review[cli]"]
         priority: 0
 
-  # Format CMake files
-  - repo: https://github.com/cmakefmt/cmakefmt
-    rev: v2.4.0
+  # Use the published wheel rather than compiling cmakefmt on the hook runner.
+  - repo: local
     hooks:
       - id: cmakefmt-fix
+        name: cmakefmt (fix)
+        entry: cmakefmt --in-place
+        language: python
+        additional_dependencies: [cmakefmt==2.4.0]
         types: [file]
         files: (\.cmake|CMakeLists.txt)(.in)?$
         # Run after Prettier has finished formatting .cmakefmt.yaml.
