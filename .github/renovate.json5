@@ -93,9 +93,8 @@
     enabled: true,
     automerge: true
   },
-  schedule: [
-    "every weekend"
-  ],
+  // Permit updates on Saturday and Sunday.
+  schedule: ["* * * * 0,6"],
   packageRules: [
     {
       matchManagers: [
