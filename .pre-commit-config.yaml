@@ -1,6 +1,6 @@
 # To run all pre-commit checks, use:
 #
-#     uvx prek run -a
+#     uvx prek@latest run -a
 #
 # To install or update prek and set up hooks for commits:
 #
