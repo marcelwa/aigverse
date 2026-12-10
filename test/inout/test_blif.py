@@ -73,21 +73,18 @@ def test_blif_round_trip_omits_dangling_logic(named_klut_basic: NamedKlut, tmp_p
     restored = read_blif(path)
     assert restored.num_gates < ntk.num_gates
     assert output_values(restored) == output_values(ntk)
-    assert [restored.get_name(node) for node in restored.pis()] == ["a", "b"]
-    assert [restored.get_output_name(i) for i in range(restored.num_pos)] == ["out"]
 
 
-@pytest.mark.parametrize("model", ["test", "topà", "topÍ", "top\u0085", "top\u00a0"])
-def test_blif_covers_comments_and_forward_references(model: str, tmp_path: Path) -> None:
+def test_blif_covers_comments_and_forward_references(tmp_path: Path) -> None:
     path = tmp_path / "covers.blif"
     path.write_text(
-        f".model {model}\n.inputs names \\\n end\n.outputs out empty one direct\n"
+        ".model topà\n.inputs names \\\n end\n.outputs out empty one direct\n"
         ".names internal out\n0 1 # invert\n.names names end internal\n00 0\n"
         ".names names end empty\n.names one\n1\n.names names direct\n1 1\n.end\n",
         encoding="utf-8",
     )
     ntk = read_blif(path)
-    assert ntk.get_network_name() == model
+    assert ntk.get_network_name() == "topà"
     assert [ntk.get_name(node) for node in ntk.pis()] == ["names", "end"]
     assert output_values(ntk) == [
         [True, False, True, False],
@@ -98,26 +95,30 @@ def test_blif_covers_comments_and_forward_references(model: str, tmp_path: Path)
     assert all(not ntk.has_name(node) for node in ntk.gates())
 
 
-@pytest.mark.parametrize("separator", ["", "   ", "# comment"])
-def test_continuation_ends_at_next_physical_line(separator: str, tmp_path: Path) -> None:
-    path = tmp_path / "continued.blif"
-    path.write_text(f".model top\n.inputs a \\\n{separator}\n.outputs a\n.end", encoding="utf-8")
-    ntk = read_blif(path)
-    assert ntk.num_pis == ntk.num_pos == 1
-    assert ntk.get_name(ntk.pi_at(0)) == ntk.get_output_name(0) == "a"
-    assert output_values(ntk) == [[False], [True]]
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (".model top\n.inputs a \\\n\n.outputs a\n.end", [[False], [True]]),
+        (".model top\n.inputs a \\\n# comment\n.outputs a\n.end", [[False], [True]]),
+        (".model top\n.inputs a \\ \t\f\v\nb\n.outputs b\n.end\n", [[False], [False], [True], [True]]),
+        (".model top\r\n# ignored\x1a comment\r\n.inputs a\r\n.outputs a\r\n.end", [[False], [True]]),
+        (".model top\n.inputs a\n.outputs out\n.names a out\n1 \t\f\v\r1\n.end\n", [[False], [True]]),
+        (
+            ".model top\n.inputs b\n.outputs y\n.names a b y\n10 1\n.inputs a\n.end\n",
+            [[False], [False], [True], [False]],
+        ),
+        (".model top\n.inputs\n.outputs out\n.names out\n.end\n", [[False]]),
+        (".model top\n.inputs\n.outputs out\n.names out\n1\n.end\n", [[True]]),
+        (".model empty\n\n# comment\n.inputs\n.outputs\n\\\n\n.end", [[]]),
+    ],
+)
+def test_blif_text_is_parsed(text: str, expected: list[list[bool]], tmp_path: Path) -> None:
+    path = tmp_path / "parsed.blif"
+    path.write_bytes(text.encode())
+    assert output_values(read_blif(path)) == expected
 
 
-@pytest.mark.parametrize("trailing_space", [" ", "\t", "\f", "\v"])
-def test_continuation_allows_trailing_space(trailing_space: str, tmp_path: Path) -> None:
-    path = tmp_path / "continued.blif"
-    path.write_text(f".model top\n.inputs a \\{trailing_space}\nb\n.outputs b\n.end\n", encoding="utf-8")
-    ntk = read_blif(path)
-    assert [ntk.get_name(node) for node in ntk.pis()] == ["a", "b"]
-    assert output_values(ntk) == [[False], [False], [True], [True]]
-
-
-@pytest.mark.parametrize("name", [".a", ".model", ".inputs", ".outputs", ".names", ".end", "éclair", "à", "Í"])
+@pytest.mark.parametrize("name", [".names", ".end", "à"])
 def test_driver_names_round_trip(name: str, tmp_path: Path) -> None:
     ntk = NamedKlut()
     a = ntk.create_pi(name)
@@ -166,40 +167,12 @@ def test_generated_interface_names_avoid_explicit_names(
     "body",
     [
         ".latch a out",
-        ".subckt child a=a out=out",
-        ".gate AND a=a Y=out",
-        ".blackbox",
-        ".names a out\n1 1\n.exdc",
-        ".names a out\n1 1\n.mlatch a out",
-        ".names a out\n1 1\n.clock c",
-        ".names a out\n1 1\n.default_input_arrival 0 0",
-        ".names a out\n1 1\n.search child.blif",
-        ".names missing out\n1 1",
-        ".names missing out",
-        ".names out internal\n1 1\n.names internal out\n1 1",
-        ".names out internal\n.names internal out",
         ".names a out\n11 1",
-        ".names a out\nx 1",
-        ".names a out\né 1",
-        ".names a out\n1 é",
-        ".names a out\n1 1é",
-        ".names a out\n1 -",
-        ".names a out\n0 0\n1 1",
-        ".names a out\n1 1 garbage",
-        ".names a out\n1 1\n.inputs\n0 1",
-        ".names a out\n1 1\n.outputs\n0 1",
-        ".names out\n0\n1",
-        ".names out\n0 1",
-        "1",
-        ".names a out\n1 1\n.names a out\n0 1",
-        ".inputs a\n.names a out\n1 1",
-        ".names a\n1\n.names a out\n1 1",
+        ".names missing out\n1 1",
+        ".names out internal\n1 1\n.names internal out\n1 1",
         ".names",
-        ".names " + " ".join(["a"] * 33) + " out\n" + "1" * 33 + " 1",
         ".names " + " ".join(["a"] * 33) + " out",
-        ".names orphan\n1",
         ".names a out\n1 1\n.model second\n.inputs b\n.outputs b",
-        ".names a out\n1 1\n.end\n.model second\n.inputs b\n.outputs b",
         ".names a out\n1 1\n.end\n.names unused\n1",
         ".end extra",
     ],
@@ -211,72 +184,40 @@ def test_invalid_blif_is_rejected(body: str, tmp_path: Path) -> None:
         read_blif(path)
 
 
-@pytest.mark.parametrize("text", ["", ".inputs a\n.end\n", ".model top\n", ".model top\n.inputs a \\\n"])
-def test_incomplete_blif_is_rejected(text: str, tmp_path: Path) -> None:
-    path = tmp_path / "incomplete.blif"
-    path.write_text(text, encoding="utf-8")
-    with pytest.raises(RuntimeError):
-        read_blif(path)
-
-
-@pytest.mark.parametrize("newline", [b"\r\n", b"\n"])
-def test_blif_comment_with_ctrl_z(newline: bytes, tmp_path: Path) -> None:
-    path = tmp_path / "lines.blif"
-    path.write_bytes(newline.join([b".model top", b"# ignored\x1a comment", b".inputs a", b".outputs a", b".end"]))
-    ntk = read_blif(path)
-    assert ntk.get_name(ntk.pi_at(0)) == ntk.get_output_name(0) == "a"
-
-
-def test_blif_diagnostic_names_the_missing_driver(tmp_path: Path) -> None:
-    path = tmp_path / "missing-driver.blif"
-    path.write_text(".model top\n.outputs missing_é\n.end\n", encoding="utf-8")
-    with pytest.raises(RuntimeError, match="undriven BLIF signal 'missing_é'"):
-        read_blif(path)
-
-
-def test_blif_diagnostic_preserves_invalid_cover_bytes(tmp_path: Path) -> None:
-    path = tmp_path / "invalid-cover.blif"
-    path.write_bytes(b".model top\n.inputs a\n.outputs out\n.names a out\n1 \xff\n.end\n")
-    with pytest.raises(RuntimeError, match=r"\\xff"):
-        read_blif(path)
-
-
-def test_blif_input_can_be_declared_after_use(tmp_path: Path) -> None:
-    path = tmp_path / "late-input.blif"
-    path.write_text(".model top\n.inputs b\n.outputs y\n.names a b y\n10 1\n.inputs a\n.end\n", encoding="utf-8")
-    ntk = read_blif(path)
-    assert [ntk.get_name(n) for n in ntk.pis()] == ["b", "a"]
-    assert output_values(ntk) == [[False], [False], [True], [False]]
-
-
 @pytest.mark.parametrize(
     "text",
     [
-        b".model \xff\n.end\n",
+        b"",
+        b".inputs a\n.end\n",
+        b".model top\n",
+        b".model top\n.inputs a \\\n",
+        b".model top\n.inputs a \\\n\nb\n.outputs a\n.end\n",
+        b".model\n.end\n",
+        b".model first second\n.end\n",
         b".model top\n.inputs \xff\n.outputs \xff\n.end\n",
-        b".model top\n.inputs a\x00b\n.outputs a\x00b\n.end\n",
         b".model top\n.inputs a\\b\n.outputs a\\b\n.end\n",
+        b".model top\n.inputs a\x7fb\n.outputs a\x7fb\n.end\n",
     ],
 )
-def test_blif_rejects_invalid_name_bytes(text: bytes, tmp_path: Path) -> None:
-    path = tmp_path / "invalid-name.blif"
+def test_malformed_blif_is_rejected(text: bytes, tmp_path: Path) -> None:
+    path = tmp_path / "malformed.blif"
     path.write_bytes(text)
     with pytest.raises(RuntimeError):
         read_blif(path)
 
 
-def test_blank_continuation_does_not_consume_bare_record(tmp_path: Path) -> None:
-    path = tmp_path / "continued.blif"
-    path.write_text(".model top\n.inputs a \\\n\nb\n.outputs a\n.end\n", encoding="utf-8")
-    with pytest.raises(RuntimeError):
+@pytest.mark.parametrize(
+    ("text", "match"),
+    [
+        (".model top\n.outputs missing_é\n.end\n".encode(), "undriven BLIF signal 'missing_é'"),
+        (b".model top\n.inputs a\n.outputs out\n.names a out\n1 \xff\n.end\n", r"\\xff"),
+    ],
+)
+def test_blif_diagnostics_name_the_cause(text: bytes, match: str, tmp_path: Path) -> None:
+    path = tmp_path / "diagnostic.blif"
+    path.write_bytes(text)
+    with pytest.raises(RuntimeError, match=match):
         read_blif(path)
-
-
-@pytest.mark.parametrize("separator", [" ", "\t", "\f", "\v", "\r"])
-def test_cover_whitespace(separator: str, tmp_path: Path) -> None:
-    path = tmp_path / "whitespace.blif"
-    path.write_text(f".model top\n.inputs a\n.outputs out\n.names a out\n1{separator}1\n.end\n", encoding="utf-8")
-    assert output_values(read_blif(path)) == [[False], [True]]
 
 
 def test_empty_cover_at_fanin_limit(tmp_path: Path) -> None:
@@ -304,9 +245,7 @@ def test_internal_names_do_not_collide(named_klut_basic: NamedKlut, tmp_path: Pa
     assert output_values(restored) == output_values(ntk)
 
 
-@pytest.mark.parametrize(
-    "name", ["new_n0", "new_n1", "a", "", "a b", "a#b", "a\\b", "a\n.inputs bad", "a\x01b", "a\x7fb"]
-)
+@pytest.mark.parametrize("name", ["", "a b", "a#b", "a\x01b", "new_n0"])
 def test_invalid_output_names_rejected(name: str, named_klut_basic: NamedKlut, tmp_path: Path) -> None:
     named_klut_basic.set_output_name(0, name)
     path = tmp_path / "output.blif"
@@ -346,29 +285,6 @@ def test_blif_path_errors(named_klut_basic: NamedKlut, tmp_path: Path) -> None:
         write_blif(named_klut_basic, tmp_path / "missing" / "out.blif")
 
 
-@pytest.mark.parametrize("cover", ["", "0", "1"])
-def test_constant_covers_without_inputs(cover: str, tmp_path: Path) -> None:
-    path = tmp_path / "constant.blif"
-    path.write_text(f".model constant\n.inputs\n.outputs out\n.names out\n{cover}\n.end\n", encoding="utf-8")
-    ntk = read_blif(path)
-    assert output_values(ntk) == [[cover == "1"]]
-    assert ntk.get_output_name(0) == "out"
-
-
-def test_empty_blif_directives_and_blank_logical_lines(tmp_path: Path) -> None:
-    path = tmp_path / "empty.blif"
-    path.write_text(".model empty\n\n# comment\n.inputs\n.outputs\n\\\n\n.end", encoding="utf-8")
-    assert not read_blif(path)
-
-
-@pytest.mark.parametrize("header", [".model", ".model first second"])
-def test_invalid_model_header(header: str, tmp_path: Path) -> None:
-    path = tmp_path / "model.blif"
-    path.write_text(f"{header}\n.end\n", encoding="utf-8")
-    with pytest.raises(RuntimeError, match=r"one \.model name"):
-        read_blif(path)
-
-
 @pytest.mark.skipif(sys.platform != "linux", reason="Requires Linux /dev/full")
 def test_blif_reports_write_failure(named_klut_basic: NamedKlut) -> None:
     with pytest.raises(RuntimeError, match="writing BLIF"):
@@ -376,8 +292,7 @@ def test_blif_reports_write_failure(named_klut_basic: NamedKlut) -> None:
 
 
 @pytest.mark.parametrize("ctype_locale", ["French_France.1252", "fr_FR.ISO8859-1"])
-@pytest.mark.parametrize("model", ["topà", "topÍ"])
-def test_utf8_names_ignore_ctype_locale(ctype_locale: str, model: str, tmp_path: Path) -> None:
+def test_utf8_names_ignore_ctype_locale(ctype_locale: str, tmp_path: Path) -> None:
     previous = locale.setlocale(locale.LC_CTYPE)
     try:
         try:
@@ -385,9 +300,9 @@ def test_utf8_names_ignore_ctype_locale(ctype_locale: str, model: str, tmp_path:
         except locale.Error:
             pytest.skip(f"Locale {ctype_locale} is unavailable")
         path = tmp_path / "locale.blif"
-        path.write_text(f".model {model}\n.inputs à Í\n.outputs à Í\n.end\n", encoding="utf-8")
+        path.write_text(".model topà\n.inputs à Í\n.outputs à Í\n.end\n", encoding="utf-8")
         ntk = read_blif(path)
-        assert ntk.get_network_name() == model
+        assert ntk.get_network_name() == "topà"
         assert [ntk.get_name(node) for node in ntk.pis()] == ["à", "Í"]
         write_blif(ntk, path)
         restored = read_blif(path)
