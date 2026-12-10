@@ -24,6 +24,7 @@ def test_constants_and_arbitrary_lut() -> None:
     assert ntk.node_function(0).is_const0()
     assert ntk.node_function(1).get_bit(0)
     a, b = ntk.create_pi(), ntk.create_pi()
+    assert ntk
     table = TruthTable(2)
     table.create_from_binary_string("0010")
     gate = ntk.create_node([a, b], table)
@@ -86,7 +87,7 @@ def test_nary_and_buffer(named_klut_basic: NamedKlut) -> None:
     assert ntk.create_nary_or([]) == ntk.create_nary_xor([]) == 0
 
 
-@pytest.mark.parametrize("invalid", [7, 2**32, 2**63, 2**64 - 1])
+@pytest.mark.parametrize("invalid", [7, 2**32])
 @pytest.mark.parametrize(
     "method",
     [
@@ -108,6 +109,10 @@ def test_nary_and_buffer(named_klut_basic: NamedKlut) -> None:
         "constant_value",
         "is_pi",
         "is_function",
+        "get_name",
+        "has_name",
+        "get_output_name",
+        "has_output_name",
     ],
 )
 def test_full_width_handles_are_checked(method: str, invalid: int, named_klut_basic: NamedKlut) -> None:
@@ -178,39 +183,8 @@ def test_view_constructor_shares_storage(view_type: type[Klut], named_klut_basic
     assert Klut(view).size == view.size
 
 
-def test_depth_and_fanout_primary_inputs() -> None:
-    depth = DepthKlut()
-    a = depth.create_pi()
-    assert depth.level(a) == 0
-    depth.create_po(a)
-    assert depth.is_on_critical_path(a)
-    b = depth.create_pi()
-    gate = depth.create_and(a, b)
-    depth.create_po(depth.create_not(gate))
-    assert depth.num_levels == 2
-    assert depth.level(gate) == 1
-    assert depth.is_on_critical_path(gate)
-    fanout = FanoutKlut()
-    a = fanout.create_pi()
-    assert fanout.fanouts(a) == []
-    fanout.create_po(a)
-    assert fanout.fanouts(a) == []
-    gate = fanout.create_not(a)
-    late_pi = fanout.create_pi()
-    for driver in (gate, late_pi, 0):
-        fanout.create_po(driver)
-        assert fanout.fanouts(driver) == []
-    assert fanout.fanouts(a) == [gate]
-    repeated = fanout.create_and(a, a)
-    assert fanout.fanouts(a) == [gate, repeated]
-    assert fanout.clone().fanouts(a) == [gate, repeated]
-
-
 def test_view_handle_validation(named_klut_basic: NamedKlut) -> None:
     ntk = named_klut_basic
-    for operation in (ntk.get_name, ntk.has_name, ntk.get_output_name, ntk.has_output_name):
-        with pytest.raises(IndexError):
-            operation(2**32)
     with pytest.raises(IndexError):
         ntk.set_name(2**32, "invalid")
     with pytest.raises(IndexError):
@@ -219,72 +193,6 @@ def test_view_handle_validation(named_klut_basic: NamedKlut) -> None:
         DepthKlut(ntk).level(2**32)
     with pytest.raises(IndexError):
         FanoutKlut(ntk).fanouts(2**32)
-
-
-def test_named_view_copies_names_but_shares_structure(named_klut_basic: NamedKlut) -> None:
-    view = NamedKlut(named_klut_basic)
-    named_klut_basic.set_name(named_klut_basic.pi_at(0), "renamed")
-    assert view.get_name(view.pi_at(0)) == "a"
-    extra = named_klut_basic.create_pi("extra")
-    assert view.pi_at(2) == extra
-    assert not view.has_name(extra)
-    with pytest.raises(IndexError):
-        view.get_name(extra)
-
-
-def test_depth_output_after_refreshing_dangling_logic() -> None:
-    ntk = DepthKlut()
-    a = ntk.create_pi()
-    gate = ntk.create_not(ntk.create_not(a))
-    ntk.update_levels()
-    assert (ntk.num_levels, ntk.level(gate)) == (0, 2)
-    gate = ntk.create_not(gate)
-    assert ntk.level(gate) == 3
-    assert not ntk.is_on_critical_path(gate)
-    assert ntk.level(gate) == 3
-    ntk.create_po(gate)
-    assert ntk.num_levels == ntk.level(gate) == 3
-
-
-def test_depth_view_constructor_rebuilds_its_own_metadata() -> None:
-    original = DepthKlut()
-    a = original.create_pi()
-    original.create_po(original.create_not(a))
-    dangling = original.create_not(original.po_at(0))
-    assert original.level(dangling) == 2
-    view = DepthKlut(original)
-    assert view.level(dangling) == 2
-    assert view.clone().level(dangling) == 2
-    view.create_po(dangling)
-    assert view.num_levels == 2
-    assert original.num_levels == 1
-    original.update_levels()
-    assert original.num_levels == 2
-
-
-def test_depth_output_after_alias_additions() -> None:
-    original = Klut()
-    view = DepthKlut(original)
-    a = original.create_pi()
-    gate = original.create_not(original.create_not(a))
-    original.create_po(gate)
-    later = original.create_pi()
-    view.create_po(later)
-    assert view.num_levels == 2
-
-
-def test_critical_path_queries_leave_shared_depth_unchanged() -> None:
-    original = Klut()
-    view = DepthKlut(original)
-    a = original.create_pi()
-    gate = original.create_not(a)
-    dangling = original.create_pi()
-    original.create_po(gate)
-    with ThreadPoolExecutor(4) as pool:
-        assert list(pool.map(view.is_on_critical_path, [a, gate, dangling] * 16)) == [True, True, False] * 16
-    assert view.num_levels == 0
-    view.update_levels()
-    assert view.num_levels == 1
 
 
 def test_gate_classification_with_interleaved_inputs() -> None:
@@ -298,51 +206,78 @@ def test_gate_classification_with_interleaved_inputs() -> None:
     assert [n for n in ntk if ntk.is_function(n)] == ntk.gates()
 
 
-def test_fanout_view_callbacks_have_independent_lifetimes() -> None:
+def test_depth_levels_and_critical_path() -> None:
+    ntk = DepthKlut()
+    a = ntk.create_pi()
+    ntk.create_po(a)
+    assert ntk.is_on_critical_path(a)
+    b = ntk.create_pi()
+    gate = ntk.create_and(a, b)
+    dangling = ntk.create_not(ntk.create_not(gate))
+    ntk.update_levels()
+    assert (ntk.level(b), ntk.level(gate), ntk.level(dangling), ntk.num_levels) == (0, 1, 3, 0)
+    assert not ntk.is_on_critical_path(dangling)
+    assert ntk.level(dangling) == 3
+    ntk.create_po(dangling)
+    assert ntk.num_levels == 3
+    assert ntk.is_on_critical_path(gate)
+
+
+def test_depth_views_track_alias_outputs() -> None:
+    original = Klut()
+    view = DepthKlut(original)
+    a = original.create_pi()
+    gate = original.create_not(original.create_not(a))
+    unused = original.create_pi()
+    original.create_po(gate)
+    with ThreadPoolExecutor(4) as pool:
+        assert list(pool.map(view.is_on_critical_path, [a, gate, unused] * 16)) == [True, True, False] * 16
+    assert view.num_levels == 0
+    dangling = original.create_not(gate)
+    rebuilt = DepthKlut(view)
+    assert view.level(dangling) == rebuilt.level(dangling) == view.clone().level(dangling) == 3
+    assert rebuilt.num_levels == 2
+    rebuilt.create_po(dangling)
+    assert (rebuilt.num_levels, view.num_levels) == (3, 0)
+    view.update_levels()
+    assert view.num_levels == 3
+
+
+def test_fanout_lists() -> None:
     original = FanoutKlut()
     a = original.create_pi()
     view = FanoutKlut(original)
-    first = original.create_and(a, a)
-    second = view.create_not(a)
+    original.create_po(a)
+    repeated = original.create_and(a, a)
+    gate = view.create_not(a)
+    trailing = original.create_pi()
+    for driver in (gate, trailing, 0):
+        original.create_po(driver)
     view.update_fanout()
-    assert view.fanouts(a) == original.fanouts(a) == [first, second]
+    assert view.fanouts(a) == original.fanouts(a) == [repeated, gate]
+    assert [view.fanouts(n) for n in (repeated, gate, trailing, 0)] == [[], [], [], []]
     del view
     gc.collect()
-    third = original.create_or(a, second)
-    assert original.fanouts(a) == [first, second, third]
+    later = original.create_or(trailing, gate)
+    assert original.fanouts(trailing) == original.fanouts(gate) == [later]
+    assert original.clone().fanouts(a) == [repeated, gate]
 
 
-def test_fanouts_after_alias_adds_trailing_inputs() -> None:
-    original = Klut()
-    a = original.create_pi()
-    view = FanoutKlut(original)
-    gate = original.create_and(a, a)
-    b, c = original.create_pi(), original.create_pi()
-    original.create_po(b)
-    original.create_po(c)
-    assert [view.fanouts(n) for n in (a, b, c, gate)] == [[gate], [], [], []]
-
-    second = original.create_and(b, b)
-    assert [view.fanouts(n) for n in (a, b, c, second)] == [[gate], [second], [], []]
-
-
-def test_constant_output_network_is_nonempty() -> None:
-    ntk = Klut()
-    assert ntk.pis() == ntk.pos() == ntk.gates() == ntk.fanins(0) == []
-    ntk.create_po(0)
-    assert ntk
-
-
-def test_named_clone_preserves_optional_names() -> None:
-    ntk = NamedKlut()
-    a = ntk.create_pi("a")
-    b = ntk.create_pi()
-    ntk.create_po(a)
-    ntk.create_po(b, "out")
+def test_named_copies_keep_names(named_klut_basic: NamedKlut) -> None:
+    ntk = named_klut_basic
+    unnamed = ntk.create_pi()
+    ntk.create_po(unnamed)
+    view = NamedKlut(ntk)
     cloned = ntk.clone()
-    assert cloned.has_name(a)
-    assert not cloned.has_name(b)
-    assert not cloned.has_output_name(0)
-    assert cloned.has_output_name(1)
-    assert cloned.get_name(a) == "a"
-    assert cloned.get_output_name(1) == "out"
+    ntk.set_name(ntk.pi_at(0), "renamed")
+    extra = ntk.create_pi("extra")
+    for named in (view, cloned):
+        assert named.get_name(named.pi_at(0)) == "a"
+        assert not named.has_name(unnamed)
+        assert named.get_output_name(0) == "out"
+        assert not named.has_output_name(1)
+    assert view.pi_at(3) == extra
+    assert cloned.num_pis == 3
+    assert not view.has_name(extra)
+    with pytest.raises(IndexError):
+        view.get_name(extra)

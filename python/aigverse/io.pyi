@@ -139,8 +139,6 @@ def write_blif(ntk: aigverse.networks.Klut, filename: str | bytes | os.PathLike[
     """Writes a combinational k-LUT network as BLIF.
 
     Cover generation and output size can grow exponentially with LUT fanin count.
-    Very deep chains can overflow the native stack and terminate the process.
-    The limit depends on the platform and thread stack.
 
     Args:
         ntk: Network to serialize. NamedKlut preserves PI/PO names and order; internal names are regenerated.

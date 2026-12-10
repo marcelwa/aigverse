@@ -1019,7 +1019,7 @@ class Klut:
         """Returns the number of nodes."""
 
     def __bool__(self) -> bool:
-        """Returns whether the network has inputs, gates, or outputs."""
+        """Returns ``True`` for non-trivial networks."""
 
     def __iter__(self) -> Iterator[int]:
         """Iterates over all nodes."""
@@ -1028,7 +1028,7 @@ class Klut:
         """Returns whether an integer handle belongs to this network."""
 
     def create_buf(self, a: int) -> int:
-        """Creates a BUF function from existing signals."""
+        """Creates a buffer. Returns ``a`` unchanged."""
 
     def create_not(self, a: int) -> int:
         """Creates a NOT function from existing signals."""
@@ -1091,12 +1091,12 @@ class NamedKlut(Klut):
     """A k-LUT network view with signal and interface names."""
 
     @overload
-    def __init__(self, ntk: NamedKlut) -> None:
-        """Copies names while sharing network storage. Use clone() for independence."""
-
-    @overload
     def __init__(self) -> None:
         """Creates an empty view."""
+
+    @overload
+    def __init__(self, ntk: NamedKlut) -> None:
+        """Copies names while sharing network storage. Use clone() for independence."""
 
     @overload
     def __init__(self, ntk: Klut) -> None:
@@ -1147,11 +1147,7 @@ class NamedKlut(Klut):
         """Returns a primary output's name."""
 
 class DepthKlut(Klut):
-    """A k-LUT network view with unit-cost LUT levels.
-
-    Very deep chains can overflow the native stack and terminate the process.
-    The limit depends on the platform and thread stack.
-    """
+    """A k-LUT network view with unit-cost LUT levels."""
 
     @overload
     def __init__(self) -> None:
