@@ -13,6 +13,9 @@ Each gate stores a Boolean truth table over its ordered fanins. Signals and node
 the two constant nodes are `0` and `1`. Use `create_not(signal)` for inversion: Python's `~signal` complements the
 integer handle and is not a network operation.
 
+For AIG mapping, truth-table simulation, SAT equivalence checking, cleanup, and conversion back to AIGs,
+see [LUT Mapping and Conversion](algorithms.md#lut-mapping-and-conversion).
+
 ## Constructing and inspecting LUTs
 
 ```{code-cell} ipython3
@@ -92,9 +95,6 @@ stack and terminate the process. The limit depends on the platform and thread st
 copies preserve names. `Klut(view)` makes an independent plain network, discarding extra metadata.
 
 ## BLIF import and export
-
-For AIG mapping, truth-table simulation, SAT equivalence checking, cleanup, and conversion back to AIGs,
-see [LUT mapping and conversion](algorithms.md#lut-mapping-and-conversion).
 
 {py:func}`~aigverse.io.read_blif` reads one complete flat combinational BLIF model ending with `.end`
 and returns a `NamedKlut`.

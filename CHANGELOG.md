@@ -57,6 +57,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Reject truth-table simulation of networks with 32 or more primary inputs with a `ValueError` ([#590])
+  ([**@marcelwa**])
 - 🐛 Keep ABC GIA output compatible with the native AIGER reader and reject Verilog files without a `top` module ([#597])
   ([**@marcelwa**])
 - 🔒 Require a fixed Pillow release in contributor environments ([#588]) ([**@marcelwa**])
