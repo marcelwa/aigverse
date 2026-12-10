@@ -31,6 +31,8 @@ if TYPE_CHECKING:
 
 __all__ = ["BOUNDS", "Bound", "check_option"]
 
+_INT_MAX: Final = 2**31 - 1
+
 
 @dataclass(frozen=True)
 class Bound:
@@ -57,31 +59,25 @@ def _table(*bounds: Bound) -> Mapping[tuple[str, str], Bound]:
 
 BOUNDS: Final[Mapping[tuple[str, str], Bound]] = _table(
     # -- classic space ----------------------------------------------------
-    *(
-        bound
-        for command in ("if", "&if")
-        for bound in (
-            Bound(
-                command,
-                "K",
-                low=2,
-                high=32,
-                documented=False,
-                evidence="Abc_CommandIf and Abc_CommandAbc9If accept 2..32; help incorrectly excludes 2.",
-            ),
-            Bound(
-                command,
-                "C",
-                low=1,
-                high=4095,
-                documented=False,
-                evidence="Both mapping commands reject fewer than 1 or at least 1<<12 cuts; help uses 2^12.",
-            ),
-            Bound(command, "F", low=0),
-            Bound(command, "A", low=0),
-            Bound(command, "R", low=0),
-        )
+    Bound(
+        "if",
+        "K",
+        low=2,
+        high=32,
+        documented=False,
+        evidence="Abc_CommandIf and Abc_CommandAbc9If accept 2..32; help incorrectly excludes 2.",
     ),
+    Bound(
+        "if",
+        "C",
+        low=1,
+        high=4095,
+        documented=False,
+        evidence="Both mapping commands reject fewer than 1 or at least 1<<12 cuts; help uses 2^12.",
+    ),
+    Bound("if", "F", low=0),
+    Bound("if", "A", low=0),
+    Bound("if", "R", low=0),
     Bound(
         "refactor",
         "N",
@@ -262,9 +258,15 @@ def check_option(command: str, switch: str, value: int, *, name: str) -> None:
     Raises:
         KeyError: If no bound is registered for the command and switch, which is
             a bug in this module rather than a caller error.
-        ValueError: If ``value`` is outside the range ABC accepts.
+        ValueError: If ``value`` is not an integer or is outside the range ABC
+            accepts.
     """
     bound = BOUNDS[command, switch]
+
+    # ABC parses every numeric switch with atoi into a signed 32-bit int.
+    if isinstance(value, bool) or not isinstance(value, int) or value > _INT_MAX:
+        msg = f"{name} must be an integer no larger than {_INT_MAX}, got {value!r}"
+        raise ValueError(msg)
 
     if bound.high is None:
         if value < bound.low:

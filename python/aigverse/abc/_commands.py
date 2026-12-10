@@ -78,10 +78,11 @@ class If(CommandWrapper):
                 zero; ``None`` keeps ABC's default of 0.
 
         Returns:
-            The command for a script requesting ``output_type='klut'``.
+            The command, ready for :func:`~aigverse.abc.run_script` or
+            :func:`~aigverse.abc.run_many` with ``output_type='klut'``.
 
         Raises:
-            ValueError: If an option is outside ABC's accepted integer range.
+            ValueError: If an option is outside the range ABC accepts.
         """
         command = "if"
         for switch, value, name in (
@@ -91,12 +92,8 @@ class If(CommandWrapper):
             ("A", ela_rounds, "ela_rounds"),
             ("R", delay_relaxation, "delay_relaxation"),
         ):
-            if value is None and switch not in {"K", "C"}:
+            if value is None:
                 continue
-            # ABC parses these switches with atoi into a signed 32-bit int.
-            if not isinstance(value, int) or isinstance(value, bool) or value > 2**31 - 1:
-                msg = f"{name} must be an integer no larger than {2**31 - 1}, got {value}"
-                raise ValueError(msg)
             check_option("if", switch, value, name=name)
             command += f" -{switch} {value}"
         if area_oriented_mapping:
@@ -159,9 +156,9 @@ class If(CommandWrapper):
             area_flow_rounds: Area-flow recovery iterations, or ``None`` for 1.
             ela_rounds: Exact-area recovery iterations, or ``None`` for 2.
             delay_relaxation: Delay relaxation percentage, or ``None`` for 0.
-            timeout: Seconds to wait for ABC, or ``None`` for no limit.
-            verbose: Whether to print ABC's captured output.
-            binary: Optional executable override.
+            timeout: Seconds to wait for ABC to terminate, or ``None`` for no limit.
+            verbose: If ``True``, print everything ABC wrote.
+            binary: Overrides the resolved ABC executable for this call only.
 
         Returns:
             A ``NamedKlut`` for a named input, otherwise a ``Klut``.
