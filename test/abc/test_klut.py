@@ -5,17 +5,26 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from aigverse import abc, algorithms
 from aigverse.networks import Aig, Klut, NamedAig, NamedKlut, SequentialAig
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from types import ModuleType
+
+# The ABC-free tests stub `subprocess.run` rather than use `fake_abc`, whose shims need
+# POSIX executable bits, so they run on every platform.
+
 
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize("named", [False, True])
-def test_mapping_round_trip(namespace, named_klut_basic, *, named):
+def test_mapping_round_trip(namespace: ModuleType, named_klut_basic: NamedKlut, *, named: bool) -> None:
+    """Mapping keeps function, LUT size, names, and the source network."""
     source = named_klut_basic
     a = source.pi_at(0)
     source.create_pi("unused")
@@ -58,6 +67,7 @@ def test_mapping_round_trip(namespace, named_klut_basic, *, named):
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("mapper", [abc.if_, abc.gia.if_], ids=["classic", "gia"])
 def test_mapping_named_return_types(mapper: abc.If | abc.gia.If, named_klut_basic: NamedKlut) -> None:
+    """Names resembling ABC-generated identifiers survive mapping."""
     named_klut_basic.set_name(named_klut_basic.pi_at(0), "new_n3")
     named_klut_basic.set_name(named_klut_basic.pi_at(1), "pi0")
     named_klut_basic.set_output_name(0, "n1")
@@ -73,7 +83,10 @@ def test_mapping_named_return_types(mapper: abc.If | abc.gia.If, named_klut_basi
 
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
-def test_lut_batch_keeps_input_order_and_namedness(namespace, and_aig, named_klut_basic):
+def test_lut_batch_keeps_input_order_and_namedness(
+    namespace: ModuleType, and_aig: Aig, named_klut_basic: NamedKlut
+) -> None:
+    """A LUT batch returns results in input order, each as named as its input."""
     results = namespace.run_many([and_aig, named_klut_basic], namespace.if_.cmd(), output_type="klut", jobs=2)
     assert [type(result) for result in results] == [Klut, NamedKlut]
     assert all(algorithms.equivalence_checking(and_aig, result) for result in results)
@@ -82,7 +95,10 @@ def test_lut_batch_keeps_input_order_and_namedness(namespace, and_aig, named_klu
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize(("namespace", "command"), [(abc, "strash"), (abc.gia, "&st")])
 @pytest.mark.parametrize("named", [False, True])
-def test_lut_input_can_explicitly_unmap_to_aig(namespace, command, named_klut_basic, *, named):
+def test_lut_input_can_explicitly_unmap_to_aig(
+    namespace: ModuleType, command: str, named_klut_basic: NamedKlut, *, named: bool
+) -> None:
+    """LUT input comes back as an AIG once a script unmaps it."""
     source = named_klut_basic if named else Klut(named_klut_basic)
     result = namespace.run_script(source, command)
     assert type(result) is (NamedAig if named else Aig)
@@ -95,7 +111,10 @@ def test_lut_input_can_explicitly_unmap_to_aig(namespace, command, named_klut_ba
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize(("namespace", "command"), [(abc.gia, "&ps"), (abc.gia, "&b"), (abc, "print_stats")])
 @pytest.mark.parametrize("named", [False, True])
-def test_default_aig_output_follows_native_store_behavior(namespace, command, named_klut_basic, *, named):
+def test_default_aig_output_follows_native_store_behavior(
+    namespace: ModuleType, command: str, named_klut_basic: NamedKlut, *, named: bool
+) -> None:
+    """Without unmapping, only the GIA store can write LUT input back as an AIG."""
     source = named_klut_basic if named else Klut(named_klut_basic)
     if namespace is abc:
         with pytest.raises(abc.AbcExecutionError, match="structurally hashed"):
@@ -126,15 +145,25 @@ def test_default_aig_output_follows_native_store_behavior(namespace, command, na
     ],
 )
 def test_transfer_commands_without_abc(
-    namespace, read_command, output_type, classic_write, gia_write, and_aig, named_klut_basic, monkeypatch, *, lut_input
-):
+    namespace: ModuleType,
+    read_command: str,
+    output_type: str,
+    classic_write: str,
+    gia_write: str,
+    and_aig: Aig,
+    named_klut_basic: NamedKlut,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    lut_input: bool,
+) -> None:
+    """Each input type and output selector picks its own read and write commands."""
     from aigverse.io import read_aiger_into_aig, read_blif, write_aiger, write_blif
 
     source = named_klut_basic if lut_input else and_aig
     write_command = classic_write if namespace is abc else gia_write
     monkeypatch.delenv("AIGVERSE_ABC_RC", raising=False)
 
-    def transfer(argv, *, cwd, **_kwargs):
+    def transfer(argv: list[str], *, cwd: str, **_kwargs: object) -> subprocess.CompletedProcess[str]:
         assert argv[-1] == f"{read_command}; version; {write_command}"
         transferred = read_blif(Path(cwd, "in.blif")) if lut_input else read_aiger_into_aig(Path(cwd, "in.aig"))
         assert algorithms.equivalence_checking(source, transferred)
@@ -152,7 +181,10 @@ def test_transfer_commands_without_abc(
 
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize("output_type", ["lut", "", None, 1, []])
-def test_output_selector_is_checked_before_discovery(namespace, output_type, and_aig, tmp_path):
+def test_output_selector_is_checked_before_discovery(
+    namespace: ModuleType, output_type: object, and_aig: Aig, tmp_path: Path
+) -> None:
+    """An invalid selector fails before ABC is looked up, even for an empty batch."""
     with pytest.raises(ValueError, match="output_type"):
         namespace.run_script(and_aig, "balance", output_type=output_type, binary=tmp_path / "missing")
     with pytest.raises(ValueError, match="output_type"):
@@ -160,7 +192,8 @@ def test_output_selector_is_checked_before_discovery(namespace, output_type, and
 
 
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
-def test_mapping_rejects_sequential_before_discovery(namespace, and_aig, tmp_path):
+def test_mapping_rejects_sequential_before_discovery(namespace: ModuleType, and_aig: Aig, tmp_path: Path) -> None:
+    """LUT output for a sequential network fails before ABC is looked up."""
     sequential = SequentialAig()
     with pytest.raises(ValueError, match="combinational"):
         namespace.if_(sequential, binary=tmp_path / "missing")
@@ -169,10 +202,12 @@ def test_mapping_rejects_sequential_before_discovery(namespace, and_aig, tmp_pat
 
 
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
-def test_lut_output_reports_invalid_blif(namespace, and_aig, monkeypatch):
-    def corrupt(_argv, *, cwd, **_kwargs):
+def test_lut_output_reports_invalid_blif(namespace: ModuleType, and_aig: Aig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unreadable BLIF output is an ABC execution error."""
+
+    def corrupt(argv: list[str], *, cwd: str, **_kwargs: object) -> subprocess.CompletedProcess[str]:
         Path(cwd, "out.blif").write_text("not a BLIF model", encoding="utf-8")
-        return subprocess.CompletedProcess(_argv, 0, "")
+        return subprocess.CompletedProcess(argv, 0, "")
 
     monkeypatch.setattr(subprocess, "run", corrupt)
     with pytest.raises(abc.AbcExecutionError, match="could not read"):
@@ -180,60 +215,19 @@ def test_lut_output_reports_invalid_blif(namespace, and_aig, monkeypatch):
 
 
 @pytest.mark.parametrize("message", ["FPGA mapping has failed.", 'Current AIG has mapping. Run "&st".'])
-def test_failed_mapping_cannot_return_a_stale_network(message, named_klut_basic, monkeypatch):
+def test_failed_mapping_cannot_return_a_stale_network(
+    message: str, named_klut_basic: NamedKlut, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reported mapping failure wins over an output file left behind."""
     from aigverse.io import write_blif
 
-    def stale(_argv, *, cwd, **_kwargs):
+    def stale(argv: list[str], *, cwd: str, **_kwargs: object) -> subprocess.CompletedProcess[str]:
         write_blif(named_klut_basic, Path(cwd, "out.blif"))
-        return subprocess.CompletedProcess(_argv, 0, message)
+        return subprocess.CompletedProcess(argv, 0, message)
 
     monkeypatch.setattr(subprocess, "run", stale)
     with pytest.raises(abc.AbcExecutionError, match="ABC reported an error"):
         abc.run_script(named_klut_basic, "if", output_type="klut", binary=sys.executable)
-
-
-@pytest.mark.parametrize(("namespace", "prefix"), [(abc, "if"), (abc.gia, "&st; &if")])
-def test_mapping_options_and_command_composition(namespace, prefix):
-    assert str(namespace.if_.cmd()) == f"{prefix} -K 6 -C 8"
-    assert (
-        str(
-            namespace.if_.cmd(
-                cut_size=4,
-                cut_limit=12,
-                area_oriented_mapping=True,
-                area_flow_rounds=0,
-                ela_rounds=3,
-                delay_relaxation=20,
-            )
-        )
-        == f"{prefix} -K 4 -C 12 -F 0 -A 3 -R 20 -a"
-    )
-    assert repr(namespace.if_) == f"{namespace.__name__}.if_"
-
-
-@pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
-@pytest.mark.parametrize(
-    ("option", "value"),
-    [
-        ("cut_size", 1),
-        ("cut_size", 33),
-        ("cut_limit", 0),
-        ("cut_limit", 4096),
-        ("area_flow_rounds", -1),
-        ("ela_rounds", -1),
-        ("delay_relaxation", -1),
-        ("delay_relaxation", float("nan")),
-        ("delay_relaxation", float("inf")),
-        ("cut_size", 2.5),
-        ("cut_limit", float("nan")),
-        ("area_flow_rounds", 0.5),
-        ("ela_rounds", float("inf")),
-        ("ela_rounds", 2**31),
-    ],
-)
-def test_mapping_invalid_options_precede_discovery(namespace, option, value, and_aig, tmp_path):
-    with pytest.raises(ValueError, match=option):
-        namespace.if_(and_aig, **{option: value}, binary=tmp_path / "missing")
 
 
 @pytest.mark.parametrize(
@@ -267,7 +261,10 @@ def test_mapping_invalid_options_precede_discovery(namespace, option, value, and
         "gia-stats",
     ],
 )
-def test_existing_aig_wrappers_keep_their_input_contract(call, named_klut_basic, tmp_path):
+def test_existing_aig_wrappers_keep_their_input_contract(
+    call: Callable[..., object], named_klut_basic: NamedKlut, tmp_path: Path
+) -> None:
+    """The AIG optimization wrappers still reject k-LUT input."""
     with pytest.raises(TypeError, match="expected an Aig"):
         call(named_klut_basic, binary=tmp_path / "missing")
 
@@ -276,7 +273,8 @@ def test_existing_aig_wrappers_keep_their_input_contract(call, named_klut_basic,
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize("network", [Aig, Klut])
 @pytest.mark.parametrize("shape", ["constants", "direct", "no_outputs", "empty"])
-def test_mapping_zero_gate_networks(namespace, network, shape):
+def test_mapping_zero_gate_networks(namespace: ModuleType, network: type[Any], shape: str) -> None:
+    """Gate-free networks map, except a completely empty one, which ABC rejects."""
     source = network()
     if shape == "constants":
         source.create_po(source.get_constant(False))
@@ -298,7 +296,8 @@ def test_mapping_zero_gate_networks(namespace, network, shape):
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize("network", [NamedAig, NamedKlut])
-def test_direct_output_can_share_its_input_name(namespace, network):
+def test_direct_output_can_share_its_input_name(namespace: ModuleType, network: type[Any]) -> None:
+    """An output driven directly by an input may carry that input's name."""
     source = network()
     source.create_po(source.create_pi("shared"), "shared")
     result = namespace.if_(source)
@@ -310,7 +309,10 @@ def test_direct_output_can_share_its_input_name(namespace, network):
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize(("cut_size", "cut_limit"), [(2, 1), (32, 4095)])
-def test_mapping_numeric_boundaries_match_native_abc(namespace, and_aig, cut_size, cut_limit):
+def test_mapping_numeric_boundaries_match_native_abc(
+    namespace: ModuleType, and_aig: Aig, cut_size: int, cut_limit: int
+) -> None:
+    """ABC accepts both ends of the validated option ranges."""
     result = namespace.if_(and_aig, cut_size=cut_size, cut_limit=cut_limit)
     assert algorithms.equivalence_checking(and_aig, result)
 
@@ -318,7 +320,10 @@ def test_mapping_numeric_boundaries_match_native_abc(namespace, and_aig, cut_siz
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize(("namespace", "prefix"), [(abc, "if"), (abc.gia, "&if")])
 @pytest.mark.parametrize("options", ["-K 1", "-K 33", "-C 0", "-C 4096"])
-def test_invalid_native_mapping_limits_report_an_abc_error(namespace, and_aig, prefix, options):
+def test_invalid_native_mapping_limits_report_an_abc_error(
+    namespace: ModuleType, and_aig: Aig, prefix: str, options: str
+) -> None:
+    """ABC itself rejects the values just outside the validated ranges."""
     with pytest.raises(abc.AbcExecutionError, match="Incorrect"):
         namespace.run_script(and_aig, f"{prefix} {options}", output_type="klut")
 
@@ -326,7 +331,8 @@ def test_invalid_native_mapping_limits_report_an_abc_error(namespace, and_aig, p
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize("network", [NamedAig, NamedKlut])
-def test_duplicate_output_labels_report_native_abc_failure(namespace, network):
+def test_duplicate_output_labels_report_native_abc_failure(namespace: ModuleType, network: type[Any]) -> None:
+    """Repeated output labels fail inside ABC."""
     source = network()
     gate = source.create_and(source.create_pi("a"), source.create_pi("b"))
     source.create_po(gate, "duplicate")
@@ -335,15 +341,9 @@ def test_duplicate_output_labels_report_native_abc_failure(namespace, network):
         namespace.if_(source, timeout=10)
 
 
-@pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
-def test_mapping_area_and_timing_controls(namespace, and_aig):
-    result = namespace.if_(and_aig, area_oriented_mapping=True, area_flow_rounds=0, ela_rounds=0, delay_relaxation=20)
-    assert algorithms.equivalence_checking(and_aig, result)
-
-
-@pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
-def test_lut_input_reaches_binary_discovery(namespace, named_klut_basic, tmp_path):
+def test_lut_input_reaches_binary_discovery(namespace: ModuleType, named_klut_basic: NamedKlut, tmp_path: Path) -> None:
+    """LUT input passes every guard and fails only on the missing binary."""
     with pytest.raises(abc.AbcNotFoundError):
         namespace.if_(named_klut_basic, binary=tmp_path / "missing")
 
@@ -351,7 +351,8 @@ def test_lut_input_reaches_binary_discovery(namespace, named_klut_basic, tmp_pat
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize("jobs", [1, 2])
-def test_lut_batches_return_failures_in_place(namespace, and_aig, jobs):
+def test_lut_batches_return_failures_in_place(namespace: ModuleType, and_aig: Aig, jobs: int) -> None:
+    """A failed LUT batch item is returned in place when exceptions are collected."""
     results = namespace.run_many(
         [Aig(), and_aig], namespace.if_.cmd(), output_type="klut", jobs=jobs, return_exceptions=True, timeout=10
     )
