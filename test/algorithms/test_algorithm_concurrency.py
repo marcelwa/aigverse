@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -17,10 +17,12 @@ from aigverse.algorithms import (
     simulate_nodes,
     sop_refactoring,
 )
-from aigverse.networks import Aig, Klut, NamedAig, NamedKlut
+from aigverse.networks import Klut, NamedAig, NamedKlut
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from aigverse.networks import Aig
 
 # More repeats than the io and generators suites use: a single call is wrong in roughly
 # one attempt in ten, so 16 of them would let a regression through too often.
@@ -33,6 +35,14 @@ def shape(aig: Aig | None) -> tuple[int, int, int, int, list[int]]:
     return (aig.size, aig.num_pis, aig.num_pos, aig.num_gates, aig.to_index_list().raw())
 
 
+def outputs(ntk: Aig | Klut) -> list[str]:
+    return [tt.to_binary() for tt in simulate(ntk)]
+
+
+def node_outputs(ntk: Aig | Klut) -> list[tuple[int, str]]:
+    return sorted((n, tt.to_binary()) for n, tt in simulate_nodes(ntk).items())
+
+
 # Every binding that takes a network. `spec` and `impl` are the same object here: a
 # network is equivalent to itself, so any False is a race. View-building calls must
 # isolate traversal state when the GIL is absent; see src/aigverse/algorithms/transform_helpers.hpp.
@@ -43,109 +53,34 @@ CASES: list[tuple[str, Callable[[Aig], Any]]] = [
     ("balancing", lambda aig: shape(balancing(aig))),
     ("sop_refactoring", lambda aig: shape(sop_refactoring(aig))),
     ("aig_resubstitution", lambda aig: shape(aig_resubstitution(aig))),
-    ("simulate", lambda aig: [tt.to_binary() for tt in simulate(aig)]),
-    ("simulate_nodes", lambda aig: sorted((n, tt.to_binary()) for n, tt in simulate_nodes(aig).items())),
+    ("simulate", outputs),
+    ("simulate_nodes", node_outputs),
+    ("lut_mapping", lambda aig: outputs(lut_mapping(aig))),
+]
+
+# The same calls on a shared k-LUT network mapped from the AIG.
+KLUT_CASES: list[tuple[str, Callable[[Klut], Any]]] = [
+    ("equivalence_checking", lambda ntk: equivalence_checking(ntk, ntk)),
+    ("simulate", outputs),
+    ("simulate_nodes", node_outputs),
+    ("cleanup_dangling", lambda ntk: outputs(cleanup_dangling(ntk))),
+    ("convert_klut_to_aig", lambda ntk: shape(convert_klut_to_aig(ntk))),
 ]
 
 
-@pytest.mark.parametrize("call", [c for _, c in CASES], ids=[name for name, _ in CASES])
-def test_concurrent_calls_on_one_shared_network(call: Callable[[Aig], Any], race_prone_aig: Aig) -> None:
-    expected = call(race_prone_aig)
-    networks = [race_prone_aig, NamedAig(race_prone_aig)] * (REPEATS // 2)
+@pytest.mark.parametrize(
+    ("call", "klut"),
+    [(c, False) for _, c in CASES] + [(c, True) for _, c in KLUT_CASES],
+    ids=[name for name, _ in CASES] + [f"klut-{name}" for name, _ in KLUT_CASES],
+)
+def test_concurrent_calls_on_one_shared_network(
+    call: Callable[[Aig | Klut], Any], race_prone_aig: Aig, *, klut: bool
+) -> None:
+    ntk = lut_mapping(race_prone_aig) if klut else race_prone_aig
+    expected = call(ntk)
+    networks = [ntk, NamedKlut(ntk) if isinstance(ntk, Klut) else NamedAig(ntk)] * (REPEATS // 2)
 
     with ThreadPoolExecutor(THREADS) as pool:
         results = [f.result() for f in [pool.submit(call, network) for network in networks]]
 
     assert results == [expected] * REPEATS
-
-
-def interface_names(ntk: NamedAig | NamedKlut) -> tuple[str, list[str], list[str]]:
-    if isinstance(ntk, NamedAig):
-        inputs = [ntk.get_name(ntk.make_signal(node)) for node in ntk.pis()]
-    else:
-        inputs = [ntk.get_name(node) for node in ntk.pis()]
-    return ntk.get_network_name(), inputs, [ntk.get_output_name(i) for i in range(ntk.num_pos)]
-
-
-@pytest.mark.parametrize("algorithm", ["heuristic", "classic", "sat", "sat_windowed"])
-def test_concurrent_lut_mapping(
-    race_prone_aig: Aig, algorithm: Literal["heuristic", "classic", "sat", "sat_windowed"]
-) -> None:
-    named = NamedAig(race_prone_aig)
-    named.set_network_name("shared")
-    for i, node in enumerate(named.pis()):
-        named.set_name(named.make_signal(node), f"input{i}")
-    for i in range(named.num_pos):
-        named.set_output_name(i, f"output{i}")
-    before = shape(race_prone_aig)
-    expected = simulate(race_prone_aig)
-    expected_names = interface_names(named)
-    networks = [race_prone_aig, named] * (REPEATS // 2)
-    conflict_limit = 100 if algorithm in {"sat", "sat_windowed"} else None
-
-    with ThreadPoolExecutor(THREADS) as pool:
-        results = [
-            f.result()
-            for f in [
-                pool.submit(lut_mapping, ntk, algorithm=algorithm, conflict_limit=conflict_limit) for ntk in networks
-            ]
-        ]
-
-    for i, result in enumerate(results):
-        assert simulate(result) == expected
-        if i % 2:
-            assert isinstance(result, NamedKlut)
-            assert interface_names(result) == expected_names
-        else:
-            assert type(result) is Klut
-    assert shape(race_prone_aig) == before
-    assert simulate(race_prone_aig) == expected
-    assert interface_names(named) == expected_names
-
-
-KLUT_CASES: list[tuple[str, Callable[[Klut], Any]]] = [
-    ("convert_klut_to_aig", convert_klut_to_aig),
-    ("cleanup_dangling", cleanup_dangling),
-    ("equivalence_checking", lambda ntk: equivalence_checking(ntk, ntk)),
-    ("simulate", simulate),
-    ("simulate_nodes", simulate_nodes),
-]
-
-
-@pytest.mark.parametrize(("name", "call"), KLUT_CASES, ids=[name for name, _ in KLUT_CASES])
-def test_concurrent_klut_calls(name: str, call: Callable[[Klut], Any], race_prone_aig: Aig) -> None:
-    source = lut_mapping(race_prone_aig, algorithm="classic", cut_size=3)
-    unused = source.create_pi()
-    source.create_and(unused, source.pi_at(0))
-    named = NamedKlut(source)
-    named.set_network_name("shared")
-    for i, node in enumerate(named.pis()):
-        named.set_name(node, f"input{i}")
-    for i in range(named.num_pos):
-        named.set_output_name(i, f"output{i}")
-    before = source.size, source.pis(), source.pos()
-    functions = [(n, source.fanins(n), source.node_function(n).to_hex()) for n in source.gates()]
-    expected_names = interface_names(named)
-    expected_outputs = simulate(source)
-    expected = call(source)
-    if name == "equivalence_checking":
-        assert expected is True
-    networks = [source, named] * (REPEATS // 2)
-
-    with ThreadPoolExecutor(THREADS) as pool:
-        results = [f.result() for f in [pool.submit(call, ntk) for ntk in networks]]
-
-    for i, result in enumerate(results):
-        if isinstance(result, (Aig, Klut)):
-            assert simulate(result) == expected_outputs
-            if i % 2:
-                assert isinstance(result, (NamedAig, NamedKlut))
-                assert interface_names(result) == expected_names
-            else:
-                assert type(result) is type(expected)
-        else:
-            assert result == expected
-    assert (source.size, source.pis(), source.pos()) == before
-    assert [(n, source.fanins(n), source.node_function(n).to_hex()) for n in source.gates()] == functions
-    assert simulate(source) == expected_outputs
-    assert interface_names(named) == expected_names

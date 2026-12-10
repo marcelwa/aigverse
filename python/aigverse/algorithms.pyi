@@ -44,9 +44,6 @@ def equivalence_checking(
 ) -> bool | None:
     """Checks functional equivalence between a specification and implementation network using SAT solving.
 
-    LUT fanin checks include dangling gates. The fewer-than-32-fanin bound is a representation limit,
-    not a practical resource limit: LUT truth tables and ISOP/CNF construction can require exponential space and time.
-
     Args:
         spec: The specification network.
         impl: The implementation network.
@@ -226,8 +223,6 @@ def simulate(ntk: aigverse.networks.Aig) -> list[aigverse.utils.TruthTable]: ...
 def simulate(ntk: aigverse.networks.Klut) -> list[aigverse.utils.TruthTable]:
     """Simulates all primary outputs of a network as truth tables.
 
-    The GIL is released while reading the live network. The caller must not mutate it concurrently.
-
     Args:
         ntk: The input logic network.
 
@@ -244,8 +239,6 @@ def simulate_nodes(ntk: aigverse.networks.Aig) -> dict[int, aigverse.utils.Truth
 @overload
 def simulate_nodes(ntk: aigverse.networks.Klut) -> dict[int, aigverse.utils.TruthTable]:
     """Simulates all nodes of a network as truth tables.
-
-    The GIL is released while reading the live network. The caller must not mutate it concurrently.
 
     Args:
         ntk: The input logic network.
@@ -366,8 +359,7 @@ def lut_mapping(
             True requires compute_truth=True.
         required_delay: Heuristic only; absolute depth target (default 0, no target).
         relax_required: Heuristic only; percentage depth relaxation (default 0).
-            Extreme values are rejected using the input gate count as a conservative bound on depth.
-            Timing controls require delay orientation and cannot both be positive. They are heuristic targets.
+            Timing controls require delay orientation and cannot both be positive.
         recompute_cuts: Heuristic only; recompute cuts at each pass (default True).
         area_share_rounds: Heuristic only; backward area-sharing passes (default 2).
         edge_optimization: Heuristic only; reduce LUT input edges (default True).
@@ -375,16 +367,13 @@ def lut_mapping(
             and compute_truth=False; explicitly enabling it otherwise is invalid.
         remove_dominated_cuts: Heuristic only; discard contained cuts (default True).
         conflict_limit: SAT modes only; conflicts per solve (default 10000, 0 means unlimited), at most INT_MAX.
-            This is neither a cumulative resource limit nor an optimality certificate.
         window_size: sat_windowed only; positive maximum number of original-network gates per window (default 32).
             Cells whose mandatory pivot cone exceeds this limit are skipped, so the classic seed may be retained.
 
     Returns:
         An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
-        SAT minimizes native mapped-cell count, which can differ from the materialized Klut gate count.
 
     Raises:
-        TypeError: If an integer control is outside the signed 64-bit range accepted by the binding.
         ValueError: If the input is sequential, a control is out of range, or controls are incompatible.
     """
 
@@ -429,8 +418,7 @@ def lut_mapping(
             True requires compute_truth=True.
         required_delay: Heuristic only; absolute depth target (default 0, no target).
         relax_required: Heuristic only; percentage depth relaxation (default 0).
-            Extreme values are rejected using the input gate count as a conservative bound on depth.
-            Timing controls require delay orientation and cannot both be positive. They are heuristic targets.
+            Timing controls require delay orientation and cannot both be positive.
         recompute_cuts: Heuristic only; recompute cuts at each pass (default True).
         area_share_rounds: Heuristic only; backward area-sharing passes (default 2).
         edge_optimization: Heuristic only; reduce LUT input edges (default True).
@@ -438,16 +426,13 @@ def lut_mapping(
             and compute_truth=False; explicitly enabling it otherwise is invalid.
         remove_dominated_cuts: Heuristic only; discard contained cuts (default True).
         conflict_limit: SAT modes only; conflicts per solve (default 10000, 0 means unlimited), at most INT_MAX.
-            This is neither a cumulative resource limit nor an optimality certificate.
         window_size: sat_windowed only; positive maximum number of original-network gates per window (default 32).
             Cells whose mandatory pivot cone exceeds this limit are skipped, so the classic seed may be retained.
 
     Returns:
         An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
-        SAT minimizes native mapped-cell count, which can differ from the materialized Klut gate count.
 
     Raises:
-        TypeError: If an integer control is outside the signed 64-bit range accepted by the binding.
         ValueError: If the input is sequential, a control is out of range, or controls are incompatible.
     """
 
@@ -462,5 +447,4 @@ def convert_klut_to_aig(ntk: aigverse.networks.Klut) -> aigverse.networks.Aig:
 
     Returns:
         An Aig, or NamedAig for NamedKlut, preserving primary input/output order and names.
-        Native disjoint-support and Shannon decomposition with NPN resynthesis implement the conversion.
     """

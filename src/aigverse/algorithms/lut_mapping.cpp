@@ -26,29 +26,19 @@ namespace
 {
 namespace nb = nanobind;
 
-uint32_t unsigned_parameter(const int64_t value, const char* name,
-                            const uint32_t maximum = std::numeric_limits<uint32_t>::max())
-{
-    if (value < 0 || static_cast<uint64_t>(value) > maximum)
-    {
-        throw std::invalid_argument(std::string(name) + " must be between 0 and " + std::to_string(maximum));
-    }
-    return static_cast<uint32_t>(value);
-}
-
 template <typename Ntk, typename Result>
 void bind_mapping(nb::module_& m)
 {
     m.def(
         "lut_mapping",
-        [](const Ntk& ntk, const std::string& algorithm, const int64_t cut_size, const int64_t cut_limit,
-           const std::optional<bool> area_oriented_mapping, const int64_t area_flow_rounds,
-           const std::optional<int64_t> ela_rounds, const bool verbose, const std::optional<bool> compute_truth,
-           const std::optional<bool> minimize_truth_table, const std::optional<int64_t> required_delay,
-           const std::optional<int64_t> relax_required, const std::optional<bool> recompute_cuts,
-           const std::optional<int64_t> area_share_rounds, const std::optional<bool> edge_optimization,
+        [](const Ntk& ntk, const std::string& algorithm, const uint32_t cut_size, const uint32_t cut_limit,
+           const std::optional<bool> area_oriented_mapping, const uint32_t area_flow_rounds,
+           const std::optional<uint32_t> ela_rounds, const bool verbose, const std::optional<bool> compute_truth,
+           const std::optional<bool> minimize_truth_table, const std::optional<uint32_t> required_delay,
+           const std::optional<uint32_t> relax_required, const std::optional<bool> recompute_cuts,
+           const std::optional<uint32_t> area_share_rounds, const std::optional<bool> edge_optimization,
            const std::optional<bool> cut_expansion, const std::optional<bool> remove_dominated_cuts,
-           const std::optional<int64_t> conflict_limit, const std::optional<int64_t> window_size) -> Result
+           const std::optional<uint32_t> conflict_limit, const std::optional<uint32_t> window_size) -> Result
         {
             detail::require_combinational(ntk);
             const bool heuristic = algorithm == "heuristic";
@@ -84,23 +74,33 @@ void bind_mapping(nb::module_& m)
             {
                 throw nb::value_error("window_size is supported only by algorithm='sat_windowed'");
             }
+            const auto conflicts = conflict_limit.value_or(10000);
+            if (conflicts > static_cast<uint32_t>(std::numeric_limits<int>::max()))
+            {
+                throw nb::value_error("conflict_limit must be at most INT_MAX");
+            }
+            const auto window = window_size.value_or(32);
+            if (window == 0)
+            {
+                throw nb::value_error("window_size must be positive");
+            }
 
             mockturtle::lut_map_params modern{};
-            modern.cut_enumeration_ps.cut_size             = static_cast<uint32_t>(cut_size);
-            modern.cut_enumeration_ps.cut_limit            = static_cast<uint32_t>(cut_limit);
+            modern.cut_enumeration_ps.cut_size             = cut_size;
+            modern.cut_enumeration_ps.cut_limit            = cut_limit;
             const bool truth                               = compute_truth.value_or(false);
             modern.cut_enumeration_ps.minimize_truth_table = minimize_truth_table.value_or(truth);
             modern.area_oriented_mapping                   = area_oriented_mapping.value_or(!heuristic);
-            modern.area_flow_rounds                        = unsigned_parameter(area_flow_rounds, "area_flow_rounds");
-            modern.ela_rounds            = unsigned_parameter(ela_rounds.value_or(heuristic ? 2 : 1), "ela_rounds");
-            modern.area_share_rounds     = unsigned_parameter(area_share_rounds.value_or(2), "area_share_rounds");
-            modern.required_delay        = unsigned_parameter(required_delay.value_or(0), "required_delay");
-            modern.relax_required        = unsigned_parameter(relax_required.value_or(0), "relax_required");
-            modern.recompute_cuts        = recompute_cuts.value_or(true);
-            modern.edge_optimization     = edge_optimization.value_or(true);
-            modern.cut_expansion         = cut_expansion.value_or(modern.recompute_cuts && !truth);
-            modern.remove_dominated_cuts = remove_dominated_cuts.value_or(true);
-            modern.verbose               = verbose;
+            modern.area_flow_rounds                        = area_flow_rounds;
+            modern.ela_rounds                              = ela_rounds.value_or(heuristic ? 2 : 1);
+            modern.area_share_rounds                       = area_share_rounds.value_or(2);
+            modern.required_delay                          = required_delay.value_or(0);
+            modern.relax_required                          = relax_required.value_or(0);
+            modern.recompute_cuts                          = recompute_cuts.value_or(true);
+            modern.edge_optimization                       = edge_optimization.value_or(true);
+            modern.cut_expansion                           = cut_expansion.value_or(modern.recompute_cuts && !truth);
+            modern.remove_dominated_cuts                   = remove_dominated_cuts.value_or(true);
+            modern.verbose                                 = verbose;
             if (modern.cut_enumeration_ps.minimize_truth_table && !truth)
             {
                 throw nb::value_error("minimize_truth_table=True requires compute_truth=True");
@@ -129,13 +129,6 @@ void bind_mapping(nb::module_& m)
             {
                 throw nb::value_error("combined mapping rounds exceed the uint32 range");
             }
-            const auto conflicts =
-                unsigned_parameter(conflict_limit.value_or(10000), "conflict_limit", std::numeric_limits<int>::max());
-            const auto window = unsigned_parameter(window_size.value_or(32), "window_size");
-            if (window == 0)
-            {
-                throw nb::value_error("window_size must be positive");
-            }
 
             // Mapping views write traversal state, so each call needs an independent network.
             const auto                   snapshot = detail::snapshot_network(ntk);
@@ -153,9 +146,9 @@ void bind_mapping(nb::module_& m)
                 if (cleaned.num_gates() != 0)
                 {
                     mockturtle::lut_mapping_params classic{};
-                    classic.cut_enumeration_ps.cut_size = static_cast<uint32_t>(cut_size);
+                    classic.cut_enumeration_ps.cut_size = cut_size;
                     // Classic/SAT reserve one retained cut for the node itself.
-                    classic.cut_enumeration_ps.cut_limit = static_cast<uint32_t>(cut_limit + 1);
+                    classic.cut_enumeration_ps.cut_limit = cut_limit + 1;
                     // Native rounds include initialization; the public count is additional passes.
                     classic.rounds     = modern.area_flow_rounds + 1;
                     classic.rounds_ela = modern.ela_rounds;
@@ -218,8 +211,7 @@ Args:
         True requires compute_truth=True.
     required_delay: Heuristic only; absolute depth target (default 0, no target).
     relax_required: Heuristic only; percentage depth relaxation (default 0).
-        Extreme values are rejected using the input gate count as a conservative bound on depth.
-        Timing controls require delay orientation and cannot both be positive. They are heuristic targets.
+        Timing controls require delay orientation and cannot both be positive.
     recompute_cuts: Heuristic only; recompute cuts at each pass (default True).
     area_share_rounds: Heuristic only; backward area-sharing passes (default 2).
     edge_optimization: Heuristic only; reduce LUT input edges (default True).
@@ -227,16 +219,13 @@ Args:
         and compute_truth=False; explicitly enabling it otherwise is invalid.
     remove_dominated_cuts: Heuristic only; discard contained cuts (default True).
     conflict_limit: SAT modes only; conflicts per solve (default 10000, 0 means unlimited), at most INT_MAX.
-        This is neither a cumulative resource limit nor an optimality certificate.
     window_size: sat_windowed only; positive maximum number of original-network gates per window (default 32).
         Cells whose mandatory pivot cone exceeds this limit are skipped, so the classic seed may be retained.
 
 Returns:
     An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
-    SAT minimizes native mapped-cell count, which can differ from the materialized Klut gate count.
 
 Raises:
-    TypeError: If an integer control is outside the signed 64-bit range accepted by the binding.
     ValueError: If the input is sequential, a control is out of range, or controls are incompatible.)pb");
 }
 }  // namespace
