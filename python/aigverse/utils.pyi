@@ -1,6 +1,9 @@
 """Provides utility data structures and functions."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from typing import Any
+
+from typing_extensions import override
 
 class TruthTable:
     """Represents a dynamic Boolean truth table."""
@@ -12,9 +15,11 @@ class TruthTable:
             num_vars: Number of Boolean variables.
         """
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Checks equality with another truth table."""
 
+    @override
     def __ne__(self, other: object) -> bool:
         """Checks inequality with another truth table."""
 
@@ -75,7 +80,7 @@ class TruthTable:
     def __copy__(self) -> TruthTable:
         """Returns a shallow copy of the truth table."""
 
-    def __deepcopy__(self, arg: dict, /) -> TruthTable:
+    def __deepcopy__(self, arg: dict[int, Any], /) -> TruthTable:
         """Returns a deep copy of the truth table."""
 
     def __assign__(self, other: TruthTable) -> TruthTable:
@@ -88,13 +93,15 @@ class TruthTable:
             The updated truth table.
         """
 
+    @override
     def __hash__(self) -> int:
         """Returns a hash value for dictionary/set usage."""
 
-    def __getstate__(self) -> tuple:
+    @override
+    def __getstate__(self) -> tuple[int, list[int]]:
         """Returns pickle state as ``(num_vars, words)``."""
 
-    def __setstate__(self, state: tuple) -> None:
+    def __setstate__(self, state: tuple[int, Sequence[int]]) -> None:
         """Restores a truth table from pickle state.
 
         Args:

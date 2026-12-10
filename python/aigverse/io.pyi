@@ -4,11 +4,10 @@ The module contains readers and writers for common file formats in the domain.
 """
 
 import os
-from typing import overload
 
 import aigverse.networks
 
-def read_aiger_into_aig(filename: str | os.PathLike) -> aigverse.networks.NamedAig:
+def read_aiger_into_aig(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedAig:
     """Reads a binary AIGER file into a logic network.
 
     Args:
@@ -23,7 +22,7 @@ def read_aiger_into_aig(filename: str | os.PathLike) -> aigverse.networks.NamedA
             or `read_ascii_aiger_into_sequential_aig` instead.
     """
 
-def read_ascii_aiger_into_aig(filename: str | os.PathLike) -> aigverse.networks.NamedAig:
+def read_ascii_aiger_into_aig(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedAig:
     """Reads an ASCII AIGER file into a logic network.
 
     Args:
@@ -38,7 +37,7 @@ def read_ascii_aiger_into_aig(filename: str | os.PathLike) -> aigverse.networks.
             or `read_ascii_aiger_into_sequential_aig` instead.
     """
 
-def read_aiger_into_sequential_aig(filename: str | os.PathLike) -> aigverse.networks.SequentialAig:
+def read_aiger_into_sequential_aig(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.SequentialAig:
     """Reads a binary AIGER file into a logic network.
 
     Args:
@@ -51,7 +50,9 @@ def read_aiger_into_sequential_aig(filename: str | os.PathLike) -> aigverse.netw
         RuntimeError: If parsing the AIGER file fails.
     """
 
-def read_ascii_aiger_into_sequential_aig(filename: str | os.PathLike) -> aigverse.networks.SequentialAig:
+def read_ascii_aiger_into_sequential_aig(
+    filename: str | bytes | os.PathLike[str | bytes],
+) -> aigverse.networks.SequentialAig:
     """Reads an ASCII AIGER file into a logic network.
 
     Args:
@@ -64,12 +65,7 @@ def read_ascii_aiger_into_sequential_aig(filename: str | os.PathLike) -> aigvers
         RuntimeError: If parsing the ASCII AIGER file fails.
     """
 
-@overload
-def write_aiger(ntk: aigverse.networks.SequentialAig, filename: str | os.PathLike) -> None: ...
-@overload
-def write_aiger(ntk: aigverse.networks.NamedAig, filename: str | os.PathLike) -> None: ...
-@overload
-def write_aiger(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> None:
+def write_aiger(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[str | bytes]) -> None:
     """Writes a logic network to a binary AIGER file.
 
     Args:
@@ -77,7 +73,7 @@ def write_aiger(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> None
             filename: Destination path for the AIGER file.
     """
 
-def read_pla_into_aig(filename: str | os.PathLike) -> aigverse.networks.Aig:
+def read_pla_into_aig(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.Aig:
     """Reads a PLA file into a logic network.
 
     Args:
@@ -90,7 +86,7 @@ def read_pla_into_aig(filename: str | os.PathLike) -> aigverse.networks.Aig:
         RuntimeError: If parsing the PLA file fails.
     """
 
-def read_verilog_into_aig(filename: str | os.PathLike) -> aigverse.networks.NamedAig:
+def read_verilog_into_aig(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedAig:
     """Reads a synthesized gate-level Verilog netlist into a logic network.
 
     The file must contain a module named ``top``.
@@ -107,7 +103,7 @@ def read_verilog_into_aig(filename: str | os.PathLike) -> aigverse.networks.Name
         IndexError: If an arithmetic literal or its width is out of range.
     """
 
-def write_verilog(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> None:
+def write_verilog(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[str | bytes]) -> None:
     """Writes a logic network to a Verilog netlist.
 
     Args:
@@ -115,7 +111,7 @@ def write_verilog(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> No
             filename: Destination path for the Verilog file.
     """
 
-def write_dot(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> None:
+def write_dot(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[str | bytes]) -> None:
     """Writes a logic network to a Graphviz DOT file for visualization.
 
     Args:
@@ -123,7 +119,7 @@ def write_dot(ntk: aigverse.networks.Aig, filename: str | os.PathLike) -> None:
             filename: Destination path for the DOT file.
     """
 
-def read_blif(filename: str | os.PathLike) -> aigverse.networks.NamedKlut:
+def read_blif(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedKlut:
     """Reads a flat combinational BLIF model into a NamedKlut.
 
     Nonempty covers expand to dense truth tables whose memory grows exponentially with fanin count.
@@ -139,10 +135,7 @@ def read_blif(filename: str | os.PathLike) -> aigverse.networks.NamedKlut:
             directives such as latches or hierarchy.
     """
 
-@overload
-def write_blif(ntk: aigverse.networks.NamedKlut, filename: str | os.PathLike) -> None: ...
-@overload
-def write_blif(ntk: aigverse.networks.Klut, filename: str | os.PathLike) -> None:
+def write_blif(ntk: aigverse.networks.Klut, filename: str | bytes | os.PathLike[str | bytes]) -> None:
     """Writes a combinational k-LUT network as BLIF.
 
     Cover generation and output size can grow exponentially with LUT fanin count.

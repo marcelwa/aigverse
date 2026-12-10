@@ -16,8 +16,24 @@
     "github-actions",
     "pre-commit",
     "pep621",
+    "pep723",
     "custom.regex",
   ],
+  pep723: {
+    managerFilePatterns: ["/\\.py$/"],
+    // Keep :ignoreModulesAndTests exclusions except examples, which contain PEP 723 scripts.
+    ignorePaths: [
+      "**/node_modules/**",
+      "**/bower_components/**",
+      "**/vendor/**",
+      "**/__tests__/**",
+      "**/test/**",
+      "**/tests/**",
+      "**/__fixtures__/**",
+      "**/.mise/locks/**",
+      "**/.config/mise/locks/**",
+    ],
+  },
   customManagers: [
     {
       // Renovate has no native manager for CMake FetchContent, so the pinned
@@ -77,9 +93,8 @@
     enabled: true,
     automerge: true
   },
-  schedule: [
-    "every weekend"
-  ],
+  // Permit updates on Saturday and Sunday.
+  schedule: ["* * * * 0,6"],
   packageRules: [
     {
       matchManagers: [
@@ -102,7 +117,8 @@
     },
     {
       matchManagers: [
-        "pep621"
+        "pep621",
+        "pep723"
       ],
       addLabels: [
         "dependencies",
@@ -171,6 +187,15 @@
         "patch"
       ],
       automerge: true
+    },
+    {
+      // Review shared NumPy floors together, including patch updates.
+      matchManagers: ["pep621", "pep723"],
+      matchPackageNames: ["numpy"],
+      groupName: "numpy dependency floors",
+      groupSlug: "numpy-dependency-floors",
+      automerge: false,
+      prBodyNotes: ["Check that the example's NumPy minimum matches the project dependency floors."],
     }
   ]
 }

@@ -15,6 +15,15 @@ releases may include breaking changes.
 - ✨ Add combinational k-LUT networks with named, depth, and fanout views and BLIF import/export
   ([#589]) ([**@marcelwa**])
 
+### Changed
+
+- ⚡ Reduce temporary allocations when exporting an AIG with `to_networkx` ([#635]) ([**@marcelwa**])
+
+### Fixed
+
+- 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
+  typing backport ([#635]) ([**@marcelwa**])
+
 ## [0.1.8] - 2026-11-24
 
 See the [upgrade guide](UPGRADING.md#018) for migration instructions.
@@ -297,6 +306,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#635]: https://github.com/marcelwa/aigverse/pull/635
 [#609]: https://github.com/marcelwa/aigverse/pull/609
 [#601]: https://github.com/marcelwa/aigverse/pull/601
 [#597]: https://github.com/marcelwa/aigverse/pull/597

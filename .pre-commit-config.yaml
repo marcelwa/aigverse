@@ -63,7 +63,7 @@ repos:
 
   # Check for spelling
   - repo: https://github.com/crate-ci/typos
-    rev: v1.52.2
+    rev: v1.53.0
     hooks:
       - id: typos
         priority: 0
@@ -76,11 +76,14 @@ repos:
         additional_dependencies: ["repo-review[cli]"]
         priority: 0
 
-  # Format CMake files
-  - repo: https://github.com/cmakefmt/cmakefmt
-    rev: v2.4.0
+  # Use the published wheel rather than compiling cmakefmt on the hook runner.
+  - repo: local
     hooks:
       - id: cmakefmt-fix
+        name: cmakefmt (fix)
+        entry: cmakefmt --in-place
+        language: python
+        additional_dependencies: [cmakefmt==2.4.0]
         types: [file]
         files: (\.cmake|CMakeLists.txt)(.in)?$
         # Run after Prettier has finished formatting .cmakefmt.yaml.
@@ -97,7 +100,7 @@ repos:
 
   # Ensure uv lock file is up-to-date
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.10
+    rev: 0.13.13
     hooks:
       - id: uv-lock
         priority: 0
@@ -114,7 +117,7 @@ repos:
 
   # Check Python types with ty
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v0.0.113
+    rev: v1.2.0
     hooks:
       - id: ty
         args: [--only-dev]
@@ -142,7 +145,7 @@ repos:
 
   # Format configuration files with prettier
   - repo: https://github.com/rbubley/mirrors-prettier
-    rev: v3.10.1
+    rev: v3.10.2
     hooks:
       - id: prettier
         types_or: [yaml, markdown, html, css, scss, javascript, json]
@@ -150,14 +153,14 @@ repos:
 
   # Format the pyproject.toml file
   - repo: https://github.com/tox-dev/pyproject-fmt
-    rev: v2.31.2
+    rev: v2.31.4
     hooks:
       - id: pyproject-fmt
         priority: 1
 
   # Check JSON schemata
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.39.0
+    rev: 0.40.0
     hooks:
       - id: check-github-workflows
         priority: 0
@@ -171,7 +174,7 @@ repos:
 
   # Check the pyproject.toml file
   - repo: https://github.com/henryiii/validate-pyproject-schema-store
-    rev: 2026.11.27
+    rev: 2026.12.06
     hooks:
       - id: validate-pyproject
         priority: 0
