@@ -37,9 +37,10 @@ representations for downstream data science and ML pipelines.
 
 ## ✨ Features
 
-- **Efficient Logic Representation**: Use And-Inverter Graphs (AIGs) to model and manipulate logic circuits in Python.
-- **File Format Support**: Read and write AIGER, Verilog, Bench, PLA, ... files for interoperability with other logic
-  synthesis tools.
+- **Efficient Logic Representation**: Use And-Inverter Graphs (AIGs) and k-LUT networks to model and manipulate logic
+  circuits in Python.
+- **File Format Support**: Read and write AIGER, Verilog, Bench, PLA, BLIF, ... files for interoperability with other
+  logic synthesis tools.
 - **C++ Backend**: Leverage the performance of the EPFL Logic Synthesis Libraries for fast logic synthesis and
   optimization.
 - **High-Level API**: Simplify logic synthesis tasks with a Pythonic interface for AIG manipulation and optimization.
