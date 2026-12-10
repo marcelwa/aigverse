@@ -282,6 +282,7 @@ def run_aig_script(
     commands: str | Command | Sequence[str | Command],
     *,
     timeout: float | None = None,
+    gia: bool = False,
     verbose: bool = False,
     binary: str | os.PathLike[str] | None = None,
 ) -> AigT:
@@ -290,15 +291,16 @@ def run_aig_script(
     Args:
         ntk: The AIG to optimize.
         commands: The optimization script.
-        timeout: Seconds to wait for ABC, or ``None`` for no limit.
-        verbose: Whether to print the captured output.
-        binary: Optional executable override.
+        timeout: Seconds to wait for ABC to terminate, or ``None`` for no limit.
+        gia: If ``True``, load the network into ABC9's GIA store.
+        verbose: If ``True``, print everything ABC wrote.
+        binary: Overrides the resolved ABC executable for this call only.
 
     Returns:
-        The optimized AIG with its original network type.
+        The optimized network, of the same type as ``ntk``.
     """
     check_supported(ntk)
-    return run_script(ntk, commands, timeout=timeout, verbose=verbose, binary=binary)
+    return run_script(ntk, commands, timeout=timeout, gia=gia, verbose=verbose, binary=binary)
 
 
 def run_commands(

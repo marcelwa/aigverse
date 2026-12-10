@@ -56,6 +56,7 @@ from ._runner import (
     check_gia_supported,
     check_supported,
     resolve_binary,
+    run_aig_script,
     run_commands,
 )
 from ._runner import run_script as _base_run_script
@@ -157,8 +158,7 @@ def _run(
     Returns:
         The optimized network, of the same type as ``ntk``.
     """
-    check_supported(ntk)
-    return _base_run_script(ntk, command, timeout=timeout, gia=True, verbose=verbose, binary=binary)
+    return run_aig_script(ntk, command, timeout=timeout, gia=True, verbose=verbose, binary=binary)
 
 
 class If(CommandWrapper):
@@ -191,10 +191,11 @@ class If(CommandWrapper):
                 zero; ``None`` keeps ABC's default of 0.
 
         Returns:
-            The command for a script requesting ``output_type='klut'``.
+            The command, ready for :obj:`run_script` or :obj:`run_many` with
+            ``output_type='klut'``.
 
         Raises:
-            ValueError: If an option is outside ABC's accepted integer range.
+            ValueError: If an option is outside the range ABC accepts.
         """
         command = ClassicIf.cmd(
             cut_size=cut_size,
@@ -204,7 +205,6 @@ class If(CommandWrapper):
             ela_rounds=ela_rounds,
             delay_relaxation=delay_relaxation,
         )
-        # &if refuses a mapped GIA; clear previous mapping when composing/remapping.
         return Command(f"&st; &{command}")
 
     @overload
@@ -263,9 +263,9 @@ class If(CommandWrapper):
             area_flow_rounds: Area-flow recovery iterations, or ``None`` for 1.
             ela_rounds: Exact-area recovery iterations, or ``None`` for 2.
             delay_relaxation: Delay relaxation percentage, or ``None`` for 0.
-            timeout: Seconds to wait for ABC, or ``None`` for no limit.
-            verbose: Whether to print ABC's captured output.
-            binary: Optional executable override.
+            timeout: Seconds to wait for ABC to terminate, or ``None`` for no limit.
+            verbose: If ``True``, print everything ABC wrote.
+            binary: Overrides the resolved ABC executable for this call only.
 
         Returns:
             A ``NamedKlut`` for a named input, otherwise a ``Klut``.
