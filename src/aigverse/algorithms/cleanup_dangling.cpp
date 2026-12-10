@@ -4,7 +4,9 @@
 
 #include "aigverse/types.hpp"
 
+#ifdef NB_FREE_THREADED
 #include "transform_helpers.hpp"
+#endif
 
 #include <mockturtle/algorithms/cleanup.hpp>
 #include <nanobind/nanobind.h>
