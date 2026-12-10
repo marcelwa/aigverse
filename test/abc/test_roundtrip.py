@@ -156,9 +156,8 @@ def test_gia_transfer_keeps_names() -> None:
 def test_mapping_is_rejected_rather_than_silently_unmapped() -> None:
     """A mapped netlist cannot be written as AIGER, and must not pass silently.
 
-    Technology and LUT mapping are out of scope until `aigverse` has cell and
-    k-LUT network types; the important part is that the attempt raises instead of
-    handing back a network that quietly lost the mapping.
+    LUT output needs `output_type="klut"`; without it the attempt must raise instead
+    of handing back a network that quietly lost the mapping.
     """
     aig = ripple_carry_multiplier(4)
     with pytest.raises(abc.AbcExecutionError):
