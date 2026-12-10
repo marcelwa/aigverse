@@ -173,6 +173,7 @@ def test_generated_interface_names_avoid_explicit_names(
         ".names",
         ".names " + " ".join(["a"] * 33) + " out",
         ".names a out\n1 1\n.model second\n.inputs b\n.outputs b",
+        ".names a out\n1 1\n.inputs\n0 1",
         ".names a out\n1 1\n.end\n.names unused\n1",
         ".end extra",
     ],
