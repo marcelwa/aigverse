@@ -23,6 +23,7 @@ reaches ABC and its complaint comes back as an ``AbcExecutionError``.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from numbers import Integral
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
@@ -264,7 +265,7 @@ def check_option(command: str, switch: str, value: int, *, name: str) -> None:
     bound = BOUNDS[command, switch]
 
     # ABC parses every numeric switch with atoi into a signed 32-bit int.
-    if isinstance(value, bool) or not isinstance(value, int) or value > _INT_MAX:
+    if isinstance(value, bool) or not isinstance(value, Integral) or value > _INT_MAX:
         msg = f"{name} must be an integer no larger than {_INT_MAX}, got {value!r}"
         raise ValueError(msg)
 

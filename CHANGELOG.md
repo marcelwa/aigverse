@@ -59,6 +59,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Reject non-integer and above-`INT_MAX` numeric options in every ABC wrapper instead of passing them to
+  ABC ([#591]) ([**@marcelwa**])
 - 🐛 Keep ABC GIA output compatible with the native AIGER reader and reject Verilog files without a `top` module ([#597])
   ([**@marcelwa**])
 - 🔒 Require a fixed Pillow release in contributor environments ([#588]) ([**@marcelwa**])
