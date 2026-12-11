@@ -73,19 +73,19 @@ shares the nodes.
 
 ## BLIF import and export
 
-{py:func}`~aigverse.io.read_blif` reads one flat combinational BLIF model ending with `.end` into a `NamedKlut`;
+{py:func}`~aigverse.io.read_blif_into_klut` reads one flat combinational BLIF model ending with `.end` into a `NamedKlut`;
 {py:func}`~aigverse.io.write_blif` writes a `Klut` or one of its views.
 
 ```{code-cell} ipython3
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from aigverse.io import read_blif, write_blif
+from aigverse.io import read_blif_into_klut, write_blif
 
 with TemporaryDirectory() as directory:
     path = Path(directory) / "network.blif"
     write_blif(named, path)
-    restored = read_blif(path)
+    restored = read_blif_into_klut(path)
 
 assert restored.get_name(restored.pi_at(0)) == "x"
 assert restored.get_output_name(0) == "result"

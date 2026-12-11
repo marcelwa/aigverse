@@ -223,7 +223,7 @@ struct blif_diagnostic final : lorina::diagnostic_consumer
     mutable std::string first;
 };
 
-named_klut read_blif(const std::filesystem::path& filename)
+named_klut read_blif_into_klut(const std::filesystem::path& filename)
 {
     std::ifstream input(filename, std::ios::binary);
     if (!input)
@@ -374,7 +374,7 @@ Raises:
 
 void bind_blif(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
 {
-    m.def("read_blif", &read_blif, nb::arg("filename"),
+    m.def("read_blif_into_klut", &read_blif_into_klut, nb::arg("filename"),
           R"pb(Reads a flat combinational BLIF model into a NamedKlut.
 
 Nonempty covers expand to dense truth tables whose memory grows exponentially with fanin count.

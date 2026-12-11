@@ -12,7 +12,7 @@ from aigverse.io import (
     read_aiger_into_sequential_aig,
     read_ascii_aiger_into_aig,
     read_ascii_aiger_into_sequential_aig,
-    read_blif,
+    read_blif_into_klut,
     read_pla_into_aig,
     read_verilog_into_aig,
     write_aiger,
@@ -60,11 +60,11 @@ def test_concurrent_reads(reader: Callable[[str], Aig], resource: str):
 def test_concurrent_blif_reads(named_klut_basic: NamedKlut, tmp_path: Path) -> None:
     path = tmp_path / "shared.blif"
     write_blif(named_klut_basic, path)
-    expected = read_blif(path)
+    expected = read_blif_into_klut(path)
     expected_gates = [(expected.fanins(n), expected.node_function(n)) for n in expected.gates()]
 
     with ThreadPoolExecutor(THREADS) as pool:
-        networks = list(pool.map(read_blif, [path] * REPEATS))
+        networks = list(pool.map(read_blif_into_klut, [path] * REPEATS))
 
     for ntk in networks:
         assert shape(ntk) == shape(expected)

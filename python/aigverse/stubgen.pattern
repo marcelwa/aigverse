@@ -274,8 +274,8 @@
     def \1(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[str | bytes]) -> None:
         \doc
 
-^aigverse\.io\.read_blif$:
-    def read_blif(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedKlut:
+^aigverse\.io\.read_blif_into_klut$:
+    def read_blif_into_klut(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedKlut:
         \doc
 
 ^aigverse\.io\.write_blif$:
