@@ -85,7 +85,6 @@ For Python benchmark downloads, see [the benchmark security guidance](benchmarks
 
 5. We also highly recommend installing and setting up [prek](https://prek.j178.dev/) to automatically
    run a set of checks before each commit. This project requires prek 0.6.0 or later.
-   If you already have prek, upgrade it with the same installer you used originally.
 
    ::::{tab-set}
    :::{tab-item} via `uv`
