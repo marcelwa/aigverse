@@ -391,6 +391,8 @@ def test_sequential_aig_register_accessors_during_construction() -> None:
     assert ro_first.ro_at(0) == ro_first.get_node(ro)
     ro_first.set_register(0, ro_first.register_at(0))
     with pytest.raises(IndexError):
+        ro_first.set_register(1, ro_first.register_at(0))
+    with pytest.raises(IndexError):
         ro_first.ri_at(0)
 
     ri_first = SequentialAig()
