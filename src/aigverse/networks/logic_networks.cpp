@@ -170,14 +170,14 @@ auto checked(Result (Ntk::*fn)(Args...))
 }
 
 /**
- * @brief Wraps an indexed accessor so that its index is validated against `count()` before the call.
+ * @brief Wraps an indexed accessor so that its index is validated against `count(ntk)` before the call.
  */
 template <typename Ntk, typename Result, typename Count, typename... Rest>
 auto checked_at(Result (Ntk::*at)(uint32_t, Rest...) const, Count count)
 {
     return [at, count](const Ntk& ntk, const uint32_t index, Rest... rest)
     {
-        if (index >= (ntk.*count)())
+        if (index >= std::invoke(count, ntk))
         {
             throw nanobind::index_error("index out of range");
         }
@@ -190,7 +190,7 @@ auto checked_at(void (Ntk::*at)(uint32_t, mockturtle::register_t), Count count)
 {
     return [at, count](Ntk& ntk, const uint32_t index, const mockturtle::register_t& reg)
     {
-        if (index >= (ntk.*count)())
+        if (index >= std::invoke(count, ntk))
         {
             throw nanobind::index_error("index out of range");
         }
@@ -956,6 +956,9 @@ Returns:
         .def_rw("type", &Register::type, R"pb(Register type/category.)pb");
 
     using SequentialNtk = mockturtle::sequential<Ntk>;
+    // num_registers() asserts that ROs and RIs are paired, which does not hold while registers are built.
+    const auto num_ros = [](const SequentialNtk& ntk) { return ntk.num_cis() - ntk.num_pis(); };
+    const auto num_ris = [](const SequentialNtk& ntk) { return ntk.num_cos() - ntk.num_pos(); };
     nb::class_<SequentialNtk, Ntk>(m, fmt::format("Sequential{}", network_name).c_str(),
                                    R"pb(Represents a sequential network with register interfaces.)pb")
         .def(nb::init<>(), R"pb(Creates an empty sequential network.)pb")
@@ -1011,13 +1014,13 @@ Returns:
              R"pb(Returns combinational input at ``index``.)pb")
         .def("co_at", checked_at(&SequentialNtk::co_at, &SequentialNtk::num_cos), nb::arg("index"),
              R"pb(Returns combinational output at ``index``.)pb")
-        .def("ro_at", checked_at(&SequentialNtk::ro_at, &SequentialNtk::num_registers), nb::arg("index"),
+        .def("ro_at", checked_at(&SequentialNtk::ro_at, num_ros), nb::arg("index"),
              R"pb(Returns register output at ``index``.)pb")
-        .def("ri_at", checked_at(&SequentialNtk::ri_at, &SequentialNtk::num_registers), nb::arg("index"),
+        .def("ri_at", checked_at(&SequentialNtk::ri_at, num_ris), nb::arg("index"),
              R"pb(Returns register input at ``index``.)pb")
-        .def("set_register", checked_at(&SequentialNtk::set_register, &SequentialNtk::num_registers), nb::arg("index"),
-             nb::arg("reg"), R"pb(Sets metadata for register ``index``.)pb")
-        .def("register_at", checked_at(&SequentialNtk::register_at, &SequentialNtk::num_registers), nb::arg("index"),
+        .def("set_register", checked_at(&SequentialNtk::set_register, num_ros), nb::arg("index"), nb::arg("reg"),
+             R"pb(Sets metadata for register ``index``.)pb")
+        .def("register_at", checked_at(&SequentialNtk::register_at, num_ros), nb::arg("index"),
              R"pb(Returns metadata for register ``index``.)pb")
         .def(
             "pi_index",
