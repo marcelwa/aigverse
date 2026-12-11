@@ -8,6 +8,8 @@
 #     prek install
 #
 
+minimum_prek_version: "0.6.0"
+
 ci:
   autoupdate_commit_msg: "⬆️ Bump pre-commit hooks"
   autofix_commit_msg: "🎨 Incorporated pre-commit fixes"
@@ -47,10 +49,12 @@ repos:
         priority: 0
       - id: end-of-file-fixer
         priority: 1
+        stage_fixed: true
       - id: mixed-line-ending
         priority: 1
       - id: trailing-whitespace
         priority: 1
+        stage_fixed: true
 
   # Handle unwanted unicode characters
   - repo: https://github.com/sirosen/texthooks
