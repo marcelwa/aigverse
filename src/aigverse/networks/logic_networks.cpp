@@ -117,13 +117,11 @@ bool contains_node(const Ntk& ntk, const nanobind::object& value)
  *
  * Several native network/view methods index per-node storage directly by node id without any bounds checking of
  * their own (only debug-only asserts), which is undefined behavior for out-of-range ids. This guard turns such
- * calls into a well-defined Python exception instead.
+ * calls into a well-defined Python exception instead. It compares the full handle because `node_to_index()`
+ * narrows it to `uint32_t`.
  *
- * Uses `node_to_index()` rather than casting `n` directly, so this remains correct for future network types whose
- * node handles are not already plain integer indices.
- *
- * @tparam NetworkOrView Network or network-view type exposing `size()` and `node_to_index()` members.
- * @tparam NodeType Node handle type accepted by `NetworkOrView::node_to_index()`.
+ * @tparam NetworkOrView Network or network-view type exposing `size()`.
+ * @tparam NodeType Integer node handle type.
  * @param ntk Network or view instance.
  * @param n Node id to validate.
  * @throws nanobind::index_error If `n` is not a valid node id for `ntk`.
@@ -133,10 +131,71 @@ void check_node(const NetworkOrView& ntk, const NodeType& n)
 {
     namespace nb = nanobind;
 
-    if (static_cast<uint64_t>(ntk.node_to_index(n)) >= static_cast<uint64_t>(ntk.size()))
+    if (static_cast<uint64_t>(n) >= static_cast<uint64_t>(ntk.size()))
     {
         throw nb::index_error("node index out of range");
     }
+}
+
+template <typename Ntk>
+void check_arg(const Ntk& ntk, const mockturtle::signal<Ntk>& s)
+{
+    check_node(ntk, ntk.get_node(s));
+}
+
+template <typename Ntk>
+void check_arg(const Ntk& ntk, const std::vector<mockturtle::signal<Ntk>>& fs)
+{
+    for (const auto& f : fs)
+    {
+        check_arg(ntk, f);
+    }
+}
+
+template <typename Ntk>
+void check_arg(const Ntk& /*ntk*/, const std::string& /*name*/)
+{}
+
+/**
+ * @brief Wraps a member function so that its signal arguments are validated before the call.
+ */
+template <typename Ntk, typename Result, typename... Args>
+auto checked(Result (Ntk::*fn)(Args...))
+{
+    return [fn](Ntk& ntk, Args... args)
+    {
+        (check_arg(ntk, args), ...);
+        return (ntk.*fn)(args...);
+    };
+}
+
+/**
+ * @brief Wraps an indexed accessor so that its index is validated against `count()` before the call.
+ */
+template <typename Ntk, typename Result, typename Count, typename... Rest>
+auto checked_at(Result (Ntk::*at)(uint32_t, Rest...) const, Count count)
+{
+    return [at, count](const Ntk& ntk, const uint32_t index, Rest... rest)
+    {
+        if (index >= (ntk.*count)())
+        {
+            throw nanobind::index_error("index out of range");
+        }
+        return (ntk.*at)(index, rest...);
+    };
+}
+
+template <typename Ntk, typename Count>
+auto checked_at(void (Ntk::*at)(uint32_t, mockturtle::register_t), Count count)
+{
+    return [at, count](Ntk& ntk, const uint32_t index, const mockturtle::register_t& reg)
+    {
+        if (index >= (ntk.*count)())
+        {
+            throw nanobind::index_error("index out of range");
+        }
+        (ntk.*at)(index, reg);
+    };
 }
 
 }  // namespace
@@ -316,34 +375,51 @@ void bind_network(nanobind::module_& m, const std::string& network_name)  // NOL
                 return ntk.pi_index(n);
             },
             nb::arg("n"), R"pb(Returns the primary-input position of a node.)pb")
-        .def("pi_at", &Ntk::pi_at, nb::arg("index"), R"pb(Returns the primary input node at ``index``.)pb")
+        .def("pi_at", checked_at(&Ntk::pi_at, &Ntk::num_pis), nb::arg("index"),
+             R"pb(Returns the primary input node at ``index``.)pb")
         .def("po_index", &Ntk::po_index, nb::arg("s"), R"pb(Returns the primary-output position of a signal.)pb")
-        .def("po_at", &Ntk::po_at, nb::arg("index"), R"pb(Returns the primary output signal at ``index``.)pb")
+        .def("po_at", checked_at(&Ntk::po_at, &Ntk::num_pos), nb::arg("index"),
+             R"pb(Returns the primary output signal at ``index``.)pb")
         .def("get_constant", &Ntk::get_constant, nb::arg("value"),
              R"pb(Returns the constant signal for a Boolean value.)pb")
         .def("create_pi", &Ntk::create_pi, R"pb(Creates and returns a new primary input signal.)pb")
-        .def("create_po", &Ntk::create_po, nb::arg("f"), R"pb(Creates a primary output from signal ``f``.)pb")
+        .def("create_po", checked(&Ntk::create_po), nb::arg("f"), R"pb(Creates a primary output from signal ``f``.)pb")
         .def_prop_ro("is_combinational", &Ntk::is_combinational, R"pb(Whether the network is combinational.)pb")
-        .def("create_buf", &Ntk::create_buf, nb::arg("a"), R"pb(Creates a buffer.)pb")
-        .def("create_not", &Ntk::create_not, nb::arg("a"), R"pb(Creates an inversion.)pb")
-        .def("create_and", &Ntk::create_and, nb::arg("a"), nb::arg("b"), R"pb(Creates an AND.)pb")
-        .def("create_nand", &Ntk::create_nand, nb::arg("a"), nb::arg("b"), R"pb(Creates a NAND.)pb")
-        .def("create_or", &Ntk::create_or, nb::arg("a"), nb::arg("b"), R"pb(Creates an OR.)pb")
-        .def("create_nor", &Ntk::create_nor, nb::arg("a"), nb::arg("b"), R"pb(Creates a NOR.)pb")
-        .def("create_xor", &Ntk::create_xor, nb::arg("a"), nb::arg("b"), R"pb(Creates an XOR.)pb")
-        .def("create_xnor", &Ntk::create_xnor, nb::arg("a"), nb::arg("b"), R"pb(Creates an XNOR.)pb")
-        .def("create_lt", &Ntk::create_lt, nb::arg("a"), nb::arg("b"), R"pb(Creates a less-than comparator.)pb")
-        .def("create_le", &Ntk::create_le, nb::arg("a"), nb::arg("b"), R"pb(Creates a less-or-equal comparator.)pb")
-        .def("create_maj", &Ntk::create_maj, nb::arg("a"), nb::arg("b"), nb::arg("c"), R"pb(Creates a majority.)pb")
-        .def("create_ite", &Ntk::create_ite, nb::arg("cond"), nb::arg("f_then"), nb::arg("f_else"),
+        .def("create_buf", checked(&Ntk::create_buf), nb::arg("a"), R"pb(Creates a buffer.)pb")
+        .def("create_not", checked(&Ntk::create_not), nb::arg("a"), R"pb(Creates an inversion.)pb")
+        .def("create_and", checked(&Ntk::create_and), nb::arg("a"), nb::arg("b"), R"pb(Creates an AND.)pb")
+        .def("create_nand", checked(&Ntk::create_nand), nb::arg("a"), nb::arg("b"), R"pb(Creates a NAND.)pb")
+        .def("create_or", checked(&Ntk::create_or), nb::arg("a"), nb::arg("b"), R"pb(Creates an OR.)pb")
+        .def("create_nor", checked(&Ntk::create_nor), nb::arg("a"), nb::arg("b"), R"pb(Creates a NOR.)pb")
+        .def("create_xor", checked(&Ntk::create_xor), nb::arg("a"), nb::arg("b"), R"pb(Creates an XOR.)pb")
+        .def("create_xnor", checked(&Ntk::create_xnor), nb::arg("a"), nb::arg("b"), R"pb(Creates an XNOR.)pb")
+        .def("create_lt", checked(&Ntk::create_lt), nb::arg("a"), nb::arg("b"),
+             R"pb(Creates a less-than comparator.)pb")
+        .def("create_le", checked(&Ntk::create_le), nb::arg("a"), nb::arg("b"),
+             R"pb(Creates a less-or-equal comparator.)pb")
+        .def("create_maj", checked(&Ntk::create_maj), nb::arg("a"), nb::arg("b"), nb::arg("c"),
+             R"pb(Creates a majority.)pb")
+        .def("create_ite", checked(&Ntk::create_ite), nb::arg("cond"), nb::arg("f_then"), nb::arg("f_else"),
              R"pb(Creates an if-then-else.)pb")
-        .def("create_xor3", &Ntk::create_xor3, nb::arg("a"), nb::arg("b"), nb::arg("c"),
+        .def("create_xor3", checked(&Ntk::create_xor3), nb::arg("a"), nb::arg("b"), nb::arg("c"),
              R"pb(Creates a 3-input XOR.)pb")
-        .def("create_nary_and", &Ntk::create_nary_and, nb::arg("fs"), R"pb(Creates an n-ary AND.)pb")
-        .def("create_nary_or", &Ntk::create_nary_or, nb::arg("fs"), R"pb(Creates an n-ary OR.)pb")
-        .def("create_nary_xor", &Ntk::create_nary_xor, nb::arg("fs"), R"pb(Creates an n-ary XOR.)pb")
-        .def("clone_node", &Ntk::clone_node, nb::arg("other"), nb::arg("source"), nb::arg("children"),
-             R"pb(Clones one node from ``other`` into this network.)pb")
+        .def("create_nary_and", checked(&Ntk::create_nary_and), nb::arg("fs"), R"pb(Creates an n-ary AND.)pb")
+        .def("create_nary_or", checked(&Ntk::create_nary_or), nb::arg("fs"), R"pb(Creates an n-ary OR.)pb")
+        .def("create_nary_xor", checked(&Ntk::create_nary_xor), nb::arg("fs"), R"pb(Creates an n-ary XOR.)pb")
+        .def(
+            "clone_node",
+            [](Ntk& ntk, const Ntk& other, const Node& source, const std::vector<Signal>& children)
+            {
+                check_node(other, source);
+                if (!other.is_and(source) || children.size() != other.fanin_size(source))
+                {
+                    throw nb::value_error("source must be a gate with one child per fanin");
+                }
+                check_arg(ntk, children);
+                return ntk.clone_node(other, source, children);
+            },
+            nb::arg("other"), nb::arg("source"), nb::arg("children"),
+            R"pb(Clones one node from ``other`` into this network.)pb")
         .def(
             "nodes", [](const Ntk& ntk) { return collect_nodes(ntk); },
             R"pb(Returns a list of all nodes in order of creation.)pb")
@@ -420,7 +496,7 @@ void bind_network(nanobind::module_& m, const std::string& network_name)  // NOL
                 return ntk.is_pi(n);
             },
             nb::arg("n"), R"pb(Returns whether ``n`` is a primary input.)pb")
-        .def("has_and", &Ntk::has_and, nb::arg("a"), nb::arg("b"),
+        .def("has_and", checked(&Ntk::has_and), nb::arg("a"), nb::arg("b"),
              R"pb(Returns whether an AND with fanins ``a`` and ``b`` already exists.)pb")
         .def(
             "is_and",
@@ -649,7 +725,7 @@ Preserves only combinational structure and does not capture augmented view metad
             R"pb(Returns a deep copy of the named view.)pb")
         .def("create_pi", &NamedNtk::create_pi, nb::arg("name") = "",
              R"pb(Creates a primary input with an optional name.)pb")
-        .def("create_po", &NamedNtk::create_po, nb::arg("f"), nb::arg("name") = "",
+        .def("create_po", checked(&NamedNtk::create_po), nb::arg("f"), nb::arg("name") = "",
              R"pb(Creates a primary output with an optional name.)pb")
         .def("set_network_name", &NamedNtk::set_network_name, nb::arg("name"), R"pb(Sets the network name.)pb")
         .def("get_network_name", &NamedNtk::get_network_name, R"pb(Returns the network name.)pb")
@@ -703,7 +779,8 @@ Preserves only combinational structure and does not capture augmented view metad
             },
             nb::arg("n"), R"pb(Returns whether node ``n`` is on at least one critical path.)pb")
         .def("update_levels", &DepthNtk::update_levels, R"pb(Recomputes level information.)pb")
-        .def("create_po", &DepthNtk::create_po, nb::arg("f"), R"pb(Creates an output and updates depth information.)pb")
+        .def("create_po", checked(&DepthNtk::create_po), nb::arg("f"),
+             R"pb(Creates an output and updates depth information.)pb")
         .def(
             "__repr__",
             [network_name](const DepthNtk& ntk)
@@ -892,9 +969,9 @@ Returns:
             "__deepcopy__", [](const SequentialNtk& ntk, const nb::dict&) { return SequentialNtk{ntk}; },
             nb::arg("memo"), R"pb(Returns a deep copy of the sequential network.)pb")
         .def("create_pi", &SequentialNtk::create_pi, R"pb(Creates a primary input.)pb")
-        .def("create_po", &SequentialNtk::create_po, nb::arg("f"), R"pb(Creates a primary output.)pb")
+        .def("create_po", checked(&SequentialNtk::create_po), nb::arg("f"), R"pb(Creates a primary output.)pb")
         .def("create_ro", &SequentialNtk::create_ro, R"pb(Creates a register output node.)pb")
-        .def("create_ri", &SequentialNtk::create_ri, nb::arg("f"), R"pb(Creates a register input signal.)pb")
+        .def("create_ri", checked(&SequentialNtk::create_ri), nb::arg("f"), R"pb(Creates a register input signal.)pb")
         .def_prop_ro("is_combinational", &SequentialNtk::is_combinational,
                      R"pb(Whether the network is combinational.)pb")
         .def(
@@ -926,15 +1003,21 @@ Returns:
         .def_prop_ro("num_cis", &SequentialNtk::num_cis, R"pb(Number of combinational inputs.)pb")
         .def_prop_ro("num_cos", &SequentialNtk::num_cos, R"pb(Number of combinational outputs.)pb")
         .def_prop_ro("num_registers", &SequentialNtk::num_registers, R"pb(Number of registers.)pb")
-        .def("pi_at", &SequentialNtk::pi_at, nb::arg("index"), R"pb(Returns primary input at ``index``.)pb")
-        .def("po_at", &SequentialNtk::po_at, nb::arg("index"), R"pb(Returns primary output at ``index``.)pb")
-        .def("ci_at", &SequentialNtk::ci_at, nb::arg("index"), R"pb(Returns combinational input at ``index``.)pb")
-        .def("co_at", &SequentialNtk::co_at, nb::arg("index"), R"pb(Returns combinational output at ``index``.)pb")
-        .def("ro_at", &SequentialNtk::ro_at, nb::arg("index"), R"pb(Returns register output at ``index``.)pb")
-        .def("ri_at", &SequentialNtk::ri_at, nb::arg("index"), R"pb(Returns register input at ``index``.)pb")
-        .def("set_register", &SequentialNtk::set_register, nb::arg("index"), nb::arg("reg"),
-             R"pb(Sets metadata for register ``index``.)pb")
-        .def("register_at", &SequentialNtk::register_at, nb::arg("index"),
+        .def("pi_at", checked_at(&SequentialNtk::pi_at, &SequentialNtk::num_pis), nb::arg("index"),
+             R"pb(Returns primary input at ``index``.)pb")
+        .def("po_at", checked_at(&SequentialNtk::po_at, &SequentialNtk::num_pos), nb::arg("index"),
+             R"pb(Returns primary output at ``index``.)pb")
+        .def("ci_at", checked_at(&SequentialNtk::ci_at, &SequentialNtk::num_cis), nb::arg("index"),
+             R"pb(Returns combinational input at ``index``.)pb")
+        .def("co_at", checked_at(&SequentialNtk::co_at, &SequentialNtk::num_cos), nb::arg("index"),
+             R"pb(Returns combinational output at ``index``.)pb")
+        .def("ro_at", checked_at(&SequentialNtk::ro_at, &SequentialNtk::num_registers), nb::arg("index"),
+             R"pb(Returns register output at ``index``.)pb")
+        .def("ri_at", checked_at(&SequentialNtk::ri_at, &SequentialNtk::num_registers), nb::arg("index"),
+             R"pb(Returns register input at ``index``.)pb")
+        .def("set_register", checked_at(&SequentialNtk::set_register, &SequentialNtk::num_registers), nb::arg("index"),
+             nb::arg("reg"), R"pb(Sets metadata for register ``index``.)pb")
+        .def("register_at", checked_at(&SequentialNtk::register_at, &SequentialNtk::num_registers), nb::arg("index"),
              R"pb(Returns metadata for register ``index``.)pb")
         .def(
             "pi_index",
