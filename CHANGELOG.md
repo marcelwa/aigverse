@@ -16,6 +16,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source
+  ([#641]) ([**@marcelwa**])
 - 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
   typing backport ([#635]) ([**@marcelwa**])
 
@@ -301,6 +303,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#641]: https://github.com/marcelwa/aigverse/pull/641
 [#635]: https://github.com/marcelwa/aigverse/pull/635
 [#609]: https://github.com/marcelwa/aigverse/pull/609
 [#601]: https://github.com/marcelwa/aigverse/pull/601
