@@ -119,7 +119,7 @@ def write_dot(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[st
             filename: Destination path for the DOT file.
     """
 
-def read_blif(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedKlut:
+def read_blif_into_klut(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedKlut:
     """Reads a flat combinational BLIF model into a NamedKlut.
 
     Nonempty covers expand to dense truth tables whose memory grows exponentially with fanin count.
