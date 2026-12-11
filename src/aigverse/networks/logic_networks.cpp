@@ -172,7 +172,9 @@ std::unique_ptr<View> clone_view(const View& view)
         result->_storage = view.Ntk::clone()._storage;
         if constexpr (std::is_same_v<View, mockturtle::depth_view<Ntk>>)
         {
+            // update_levels() only reaches nodes in the transitive fanin of outputs.
             result->update_levels();
+            view.foreach_node([&](const auto& n) { result->set_level(n, view.level(n)); });
         }
         else
         {
