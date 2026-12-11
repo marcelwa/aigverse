@@ -14,13 +14,13 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
-#include <istream>
-#include <sstream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <pyerrors.h>
@@ -65,24 +65,55 @@ void check_name_encoding(const std::unordered_set<std::string>& names)
     }
 }
 
-struct blif_source
+// Adds what the native reader leaves open: no latches, at most klut::max_fanin_size fanins, valid UTF-8 names.
+struct checked_blif_reader final : mockturtle::blif_reader<named_klut>
 {
-    std::string              text;
-    std::string              model;
-    std::vector<std::string> inputs;
-    std::vector<std::string> outputs;
-};
+    using base = mockturtle::blif_reader<named_klut>;
+    using base::base;
 
-blif_source validate_blif(std::istream& input)
-{
-    // Enforce one complete flat model and normalize whitespace before native validation.
-    blif_source                     source;
-    bool                            ended = false;
-    std::string                     continued;
-    std::string                     input_line = ".inputs";
-    std::unordered_set<std::string> unicode_names;
+    void on_model(const std::string& name) const override
+    {
+        model = true;
+        check(name);
+        base::on_model(name);
+    }
 
-    const auto check_input_name = [&](const std::string& name)
+    void on_input(const std::string& name) const override
+    {
+        check(name);
+        base::on_input(name);
+    }
+
+    void on_output(const std::string& name) const override
+    {
+        check(name);
+        base::on_output(name);
+    }
+
+    void on_latch(const std::string&, const std::string&, const std::optional<latch_type>&,
+                  const std::optional<std::string>&, const std::optional<latch_init_value>&) const override
+    {
+        throw std::runtime_error(
+            "Unsupported BLIF directive: .latch; only flat combinational .names models are supported");
+    }
+
+    void on_gate(const std::vector<std::string>& inputs, const std::string& output,
+                 const output_cover_t& cover) const override
+    {
+        if (inputs.size() > klut::max_fanin_size)
+        {
+            throw std::runtime_error("BLIF .names supports at most 32 fanins");
+        }
+        check(output);
+        base::on_gate(inputs, output, cover);
+    }
+
+    void on_end() const override
+    {
+        ended = true;
+    }
+
+    void check(const std::string& name) const
     {
         if (!valid_name(name))
         {
@@ -92,123 +123,12 @@ blif_source validate_blif(std::istream& input)
         {
             unicode_names.insert(name);
         }
-    };
-    const auto identifier = [&](const std::string& name)
-    {
-        check_input_name(name);
-        // ASCII delimiters protect UTF-8 bytes from Lorina's locale-sensitive end trimming.
-        return fmt::format("'{}'", name);
-    };
-
-    std::string line;
-    while (std::getline(input, line))
-    {
-        const auto comment = line.find('#');
-        if (comment != std::string::npos)
-        {
-            line.erase(comment);
-        }
-        const auto last = line.find_last_not_of(" \t\r\f\v");
-        if (last == std::string::npos)
-        {
-            line.clear();
-            if (continued.empty())
-            {
-                continue;
-            }
-        }
-        else
-        {
-            line.erase(last + 1);
-            if (line.back() == '\\')
-            {
-                line.pop_back();
-                continued += line + ' ';
-                continue;
-            }
-        }
-        line.insert(0, continued);
-        continued.clear();
-        std::istringstream       words(line);
-        std::vector<std::string> tokens;
-        for (std::string word; words >> word;)
-        {
-            tokens.push_back(word);
-        }
-        if (tokens.empty())
-        {
-            continue;
-        }
-        if (ended)
-        {
-            throw std::runtime_error("BLIF must contain a single model ending at .end");
-        }
-
-        const auto& directive = tokens.front();
-        if (directive == ".model")
-        {
-            if (!source.model.empty() || tokens.size() != 2)
-            {
-                throw std::runtime_error("BLIF requires one .model name");
-            }
-            source.model = tokens.at(1);
-            check_input_name(source.model);
-            continue;
-        }
-        if (source.model.empty())
-        {
-            throw std::runtime_error("BLIF must start with .model");
-        }
-        if (directive == ".names")
-        {
-            if (tokens.size() < 2 || tokens.size() - 2 > klut::max_fanin_size)
-            {
-                throw std::runtime_error("BLIF .names requires one output and at most 32 fanins");
-            }
-        }
-        else if (directive == ".end" && tokens.size() == 1)
-        {
-            ended = true;
-        }
-        else if (directive == ".latch")
-        {
-            throw std::runtime_error("Unsupported BLIF directive: " + directive +
-                                     "; only flat combinational .names models are supported");
-        }
-
-        if (directive == ".inputs")
-        {
-            for (auto it = tokens.begin() + 1; it != tokens.end(); ++it)
-            {
-                source.inputs.push_back(*it);
-                input_line += ' ';
-                input_line += identifier(*it);
-            }
-            // Keep a cover boundary here, but declare the inputs before Lorina sees any gates.
-            source.text += ".inputs\n";
-            continue;
-        }
-        if (directive == ".outputs")
-        {
-            source.outputs.insert(source.outputs.end(), tokens.begin() + 1, tokens.end());
-        }
-        const bool has_identifiers = directive == ".outputs" || directive == ".names";
-        source.text += directive;
-        for (auto it = tokens.begin() + 1; it != tokens.end(); ++it)
-        {
-            source.text += ' ';
-            source.text += has_identifiers ? identifier(*it) : *it;
-        }
-        source.text += '\n';
     }
-    if (input.bad() || !continued.empty() || !ended)
-    {
-        throw std::runtime_error("Incomplete BLIF file");
-    }
-    check_name_encoding(unicode_names);
-    source.text.insert(0, ".model top\n" + input_line + '\n');
-    return source;
-}
+
+    mutable bool                            model = false;
+    mutable bool                            ended = false;
+    mutable std::unordered_set<std::string> unicode_names;
+};
 
 struct blif_diagnostic final : lorina::diagnostic_consumer
 {
@@ -230,22 +150,36 @@ named_klut read_blif_into_klut(const std::filesystem::path& filename)
     {
         throw std::runtime_error("Error opening BLIF file");
     }
-    const auto                source = validate_blif(input);
-    std::istringstream        normalized(source.text);
-    blif_diagnostic           consumer;
-    lorina::diagnostic_engine diag{&consumer};
-    klut                      network;
-    const auto result = lorina::read_blif_model(normalized, mockturtle::blif_reader<klut>(network), &diag);
-    if (result != lorina::return_code::success)
+    blif_diagnostic                 consumer;
+    lorina::diagnostic_engine       diag{&consumer};
+    named_klut                      ntk;
+    std::unordered_set<std::string> unicode_names;
     {
-        const nb::gil_scoped_acquire acquire;
-        const nb::bytes              raw(consumer.first.data(), consumer.first.size());
-        const nb::str                message(raw.attr("decode")("utf-8", "backslashreplace"));
-        throw std::runtime_error(fmt::format("Error reading BLIF file: {}", message.c_str()));
+        // The native reader creates the primary outputs when it is destroyed.
+        const checked_blif_reader reader(ntk);
+        if (lorina::read_blif_model(input, reader, &diag) != lorina::return_code::success)
+        {
+            const nb::gil_scoped_acquire acquire;
+            const nb::bytes              raw(consumer.first.data(), consumer.first.size());
+            const nb::str                message(raw.attr("decode")("utf-8", "backslashreplace"));
+            throw std::runtime_error(fmt::format("Error reading BLIF file: {}", message.c_str()));
+        }
+        if (!reader.model)
+        {
+            throw std::runtime_error("BLIF must start with .model");
+        }
+        std::string rest;
+        for (std::string line; std::getline(input, line);)
+        {
+            rest += line.substr(0, line.find('#'));
+        }
+        if (!reader.ended || rest.find_first_not_of(" \t\r\f\v") != std::string::npos)
+        {
+            throw std::runtime_error("BLIF must contain a single model ending at .end");
+        }
+        unicode_names = std::move(reader.unicode_names);
     }
-    named_klut ntk(network, source.model);
-    ntk.foreach_pi([&](const auto n, const auto index) { ntk.set_name(n, source.inputs.at(index)); });
-    ntk.foreach_po([&](const auto, const auto index) { ntk.set_output_name(index, source.outputs.at(index)); });
+    check_name_encoding(unicode_names);
     return ntk;
 }
 

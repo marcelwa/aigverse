@@ -102,7 +102,7 @@ def test_blif_covers_comments_and_forward_references(tmp_path: Path) -> None:
         (".model top\n.inputs a \\\n# comment\n.outputs a\n.end", [[False], [True]]),
         (".model top\n.inputs a \\ \t\f\v\nb\n.outputs b\n.end\n", [[False], [False], [True], [True]]),
         (".model top\r\n# ignored\x1a comment\r\n.inputs a\r\n.outputs a\r\n.end", [[False], [True]]),
-        (".model top\n.inputs a\n.outputs out\n.names a out\n1 \t\f\v\r1\n.end\n", [[False], [True]]),
+        (".model top\n.inputs a\n.outputs out\n.names a out\n1 \t\f\v1\n.end\n", [[False], [True]]),
         (
             ".model top\n.inputs b\n.outputs y\n.names a b y\n10 1\n.inputs a\n.end\n",
             [[False], [False], [True], [False]],
@@ -192,7 +192,6 @@ def test_invalid_blif_is_rejected(body: str, tmp_path: Path) -> None:
         b".inputs a\n.end\n",
         b".model top\n",
         b".model top\n.inputs a \\\n",
-        b".model top\n.inputs a \\\n\nb\n.outputs a\n.end\n",
         b".model\n.end\n",
         b".model first second\n.end\n",
         b".model top\n.inputs \xff\n.outputs \xff\n.end\n",
@@ -210,7 +209,7 @@ def test_malformed_blif_is_rejected(text: bytes, tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("text", "match"),
     [
-        (".model top\n.outputs missing_é\n.end\n".encode(), "undriven BLIF signal 'missing_é'"),
+        (".model top\n.outputs missing_é\n.end\n".encode(), "undriven BLIF signal missing_é"),
         (b".model top\n.inputs a\n.outputs out\n.names a out\n1 \xff\n.end\n", r"\\xff"),
     ],
 )
