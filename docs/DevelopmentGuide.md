@@ -84,7 +84,7 @@ For Python benchmark downloads, see [the benchmark security guidance](benchmarks
    Check out their excellent [documentation](https://docs.astral.sh/uv/) for more information.
 
 5. We also highly recommend installing and setting up [prek](https://prek.j178.dev/) to automatically
-   run a set of checks before each commit. This project requires prek 0.6.0 or later.
+   run a set of checks before each commit.
 
    ::::{tab-set}
    :::{tab-item} via `uv`
@@ -92,7 +92,7 @@ For Python benchmark downloads, see [the benchmark security guidance](benchmarks
    The easiest way to install prek is via [uv](https://docs.astral.sh/uv/).
 
    ```console
-   $ uv tool install --upgrade prek
+   $ uv tool install prek
    ```
 
    :::
@@ -104,15 +104,13 @@ For Python benchmark downloads, see [the benchmark security guidance](benchmarks
    $ pipx install prek
    ```
 
-   If it is already installed, run `pipx upgrade prek` instead.
-
    :::
    :::{tab-item} via `pip`
    :sync: pip
    If you prefer to use regular `pip` (preferably in a virtual environment), you can install prek with
 
    ```console
-   $ python -m pip install --upgrade prek
+   $ pip install prek
    ```
 
    :::
@@ -506,9 +504,6 @@ There are two ways of using these hooks:
   ```console
   $ nox -s lint
   ```
-
-  If `nox -s lint` still uses an older prek after you upgrade your regular installation,
-  run `nox --reuse-venv=never -s lint` once to recreate the lint environment.
 
   :::{note}
   If you don't want to use `nox`, you can also run the hooks directly using `prek`.
