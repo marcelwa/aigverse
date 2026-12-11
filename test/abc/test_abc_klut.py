@@ -157,7 +157,7 @@ def test_transfer_commands_without_abc(
     lut_input: bool,
 ) -> None:
     """Each input type and output selector picks its own read and write commands."""
-    from aigverse.io import read_aiger_into_aig, read_blif, write_aiger, write_blif
+    from aigverse.io import read_aiger_into_aig, read_blif_into_klut, write_aiger, write_blif
 
     source = named_klut_basic if lut_input else and_aig
     write_command = classic_write if namespace is abc else gia_write
@@ -165,7 +165,9 @@ def test_transfer_commands_without_abc(
 
     def transfer(argv: list[str], *, cwd: str, **_kwargs: object) -> subprocess.CompletedProcess[str]:
         assert argv[-1] == f"{read_command}; version; {write_command}"
-        transferred = read_blif(Path(cwd, "in.blif")) if lut_input else read_aiger_into_aig(Path(cwd, "in.aig"))
+        transferred = (
+            read_blif_into_klut(Path(cwd, "in.blif")) if lut_input else read_aiger_into_aig(Path(cwd, "in.aig"))
+        )
         assert algorithms.equivalence_checking(source, transferred) is True
         if output_type == "klut":
             write_blif(named_klut_basic, Path(cwd, "out.blif"))
