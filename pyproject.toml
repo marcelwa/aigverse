@@ -18,7 +18,7 @@ keywords = [
     "logic",
     "machine learning",
     "optimization",
-    "synthesis"
+    "synthesis",
 ]
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
@@ -49,7 +49,10 @@ dynamic = [ "import-names", "import-namespaces", "version" ]
 # Split-mode extensions resolve the compiled nanobind backend at import time.
 # Never pin or upper-bound it: two projects pinning different versions could not
 # be installed together.
-dependencies = [ "nanobind-backend>=1.0" ]
+dependencies = [
+    "nanobind-backend>=1.0",
+    "typing-extensions>=4.14", # Earlier releases import typing.no_type_check_decorator, removed in Python 3.15.
+]
 
 [[project.authors]]
 name = "Marcel Walter"
@@ -126,8 +129,8 @@ cpp-lint = [
     # `clang-tidy` is the wheel that ships the binary -- pinned together so a local run
     # reports what `.github/workflows/cpp-linter.yml` reports. Bump them with the action.
     { include-group = "build" },
-    "clang-tidy==23.1.4",
-    "cpp-linter==1.15.1",
+    "clang-tidy==23.1.6",
+    "cpp-linter==1.16.1",
 ]
 examples = [
     # what the standalone PEP 723 scripts under examples/ declare inline. Kept in
@@ -325,9 +328,12 @@ exclude = [
     "docs/**",
 ]
 
-[tool.ty.terminal]
-# Error if ty emits any warning-level diagnostics.
-error-on-warning = true
+[tool.ty.rules]
+all = "error"
+
+[tool.ty.analysis]
+strict-equality-semantics = true
+strict-generic-narrowing = true
 
 [tool.pytest]
 addopts = [

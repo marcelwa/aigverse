@@ -85,9 +85,6 @@ void equivalence_checking(nanobind::module_& m)  // NOLINT(misc-use-internal-lin
         nb::arg("functional_reduction") = true, nb::arg("verbose") = false,
         R"pb(Checks functional equivalence between a specification and implementation network using SAT solving.
 
-LUT fanin checks include dangling gates. The fewer-than-32-fanin bound is a representation limit,
-not a practical resource limit: LUT truth tables and ISOP/CNF construction can require exponential space and time.
-
 Args:
     spec: The specification network.
     impl: The implementation network.

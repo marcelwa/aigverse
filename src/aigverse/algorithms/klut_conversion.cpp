@@ -30,8 +30,7 @@ Args:
     ntk: The input k-LUT network, which is left unchanged.
 
 Returns:
-    An Aig, or NamedAig for NamedKlut, preserving primary input/output order and names.
-    Native disjoint-support and Shannon decomposition with NPN resynthesis implement the conversion.)pb");
+    An Aig, or NamedAig for NamedKlut, preserving primary input/output order and names.)pb");
 }
 }  // namespace
 

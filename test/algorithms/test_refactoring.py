@@ -11,7 +11,7 @@ def test_empty_aigs() -> None:
     sop_refactoring(aig1, inplace=True)
     aig1 = cleanup_dangling(aig1)
 
-    assert equivalence_checking(aig1, aig2)
+    assert equivalence_checking(aig1, aig2) is True
 
 
 def test_simple_aigs(equivalent_two_output_aigs: tuple[Aig, Aig]) -> None:
@@ -23,8 +23,8 @@ def test_simple_aigs(equivalent_two_output_aigs: tuple[Aig, Aig]) -> None:
 
     aig1 = cleanup_dangling(aig1)
 
-    assert equivalence_checking(aig1, aig2)
-    assert equivalence_checking(aig1, aig1.clone())
+    assert equivalence_checking(aig1, aig2) is True
+    assert equivalence_checking(aig1, aig1.clone()) is True
 
 
 def test_aig_and_its_negated_copy(aig_and_negated_copy_pair: tuple[Aig, Aig]) -> None:
@@ -33,12 +33,12 @@ def test_aig_and_its_negated_copy(aig_and_negated_copy_pair: tuple[Aig, Aig]) ->
     sop_refactoring(aig1, inplace=True)
     aig1 = cleanup_dangling(aig1)
 
-    assert not equivalence_checking(aig1, aig2)
+    assert equivalence_checking(aig1, aig2) is False
 
     sop_refactoring(aig2, inplace=True)
     aig2 = cleanup_dangling(aig2)
 
-    assert not equivalence_checking(aig1, aig2)
+    assert equivalence_checking(aig1, aig2) is False
 
 
 def test_equivalent_node_merger(implicant_reduction_aig: Aig) -> None:
@@ -52,7 +52,7 @@ def test_equivalent_node_merger(implicant_reduction_aig: Aig) -> None:
 
     assert aig1.size == aig_before.size - 2
 
-    assert equivalence_checking(aig1, aig_before)
+    assert equivalence_checking(aig1, aig_before) is True
 
 
 def test_positive_divisor_substitution(positive_divisor_substitution_aig: Aig) -> None:
@@ -66,7 +66,7 @@ def test_positive_divisor_substitution(positive_divisor_substitution_aig: Aig) -
 
     assert aig2.size == aig_before.size - 1
 
-    assert equivalence_checking(aig2, aig_before)
+    assert equivalence_checking(aig2, aig_before) is True
 
 
 def test_negative_divisor_substitution(implicant_reduction_aig: Aig) -> None:
@@ -80,7 +80,7 @@ def test_negative_divisor_substitution(implicant_reduction_aig: Aig) -> None:
 
     assert aig.size == aig_before.size - 2
 
-    assert equivalence_checking(aig, aig_before)
+    assert equivalence_checking(aig, aig_before) is True
 
 
 def test_parameters(implicant_reduction_aig: Aig) -> None:
@@ -103,7 +103,7 @@ def test_parameters(implicant_reduction_aig: Aig) -> None:
 
     aig = cleanup_dangling(aig)
 
-    assert equivalence_checking(aig, aig2)
+    assert equivalence_checking(aig, aig2) is True
 
 
 def test_sop_factoring_parameters(implicant_reduction_aig: Aig) -> None:
@@ -121,7 +121,7 @@ def test_sop_factoring_parameters(implicant_reduction_aig: Aig) -> None:
 
     aig = cleanup_dangling(aig)
 
-    assert equivalence_checking(aig, aig_before)
+    assert equivalence_checking(aig, aig_before) is True
 
 
 def test_return_new_does_not_mutate_input(implicant_reduction_aig: Aig) -> None:
@@ -136,5 +136,5 @@ def test_return_new_does_not_mutate_input(implicant_reduction_aig: Aig) -> None:
     assert aig.to_index_list().raw() == aig_before.to_index_list().raw()
     assert result.size < aig_before.size
 
-    assert equivalence_checking(aig, aig_before)
-    assert equivalence_checking(result, aig_before)
+    assert equivalence_checking(aig, aig_before) is True
+    assert equivalence_checking(result, aig_before) is True

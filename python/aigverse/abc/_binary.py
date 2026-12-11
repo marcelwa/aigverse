@@ -111,7 +111,7 @@ def find_abc_binary() -> Path | None:
             return _override
         return None
 
-    env_value = os.environ.get(ABC_ENV_VAR)
+    env_value = os.environ.get(ABC_ENV_VAR, "")
     if env_value:
         candidate = Path(env_value).expanduser()
         if candidate.is_file() and os.access(candidate, os.X_OK):
@@ -120,7 +120,7 @@ def find_abc_binary() -> Path | None:
 
     for name in _CANDIDATE_NAMES:
         found = shutil.which(name)
-        if found:
+        if found is not None:
             return Path(found).resolve()
 
     return None
@@ -139,7 +139,7 @@ def abc_binary() -> Path:
     if resolved is not None:
         return resolved
 
-    env_value = os.environ.get(ABC_ENV_VAR)
+    env_value = os.environ.get(ABC_ENV_VAR, "")
     if env_value:
         msg = f"{ABC_ENV_VAR} is set to '{env_value}', but that is not an executable file.\n{_HINT}"
     else:
@@ -255,7 +255,7 @@ def abc_rc() -> Path | None:
     if _rc_override is not None:
         return _rc_override if _rc_override.is_file() else None
 
-    env_value = os.environ.get(ABC_RC_ENV_VAR)
+    env_value = os.environ.get(ABC_RC_ENV_VAR, "")
     if env_value:
         candidate = Path(env_value).expanduser()
         if candidate.is_file():

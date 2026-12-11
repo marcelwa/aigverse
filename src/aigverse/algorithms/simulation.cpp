@@ -58,8 +58,6 @@ void simulation(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
         nb::arg("ntk"),
         R"pb(Simulates all primary outputs of a network as truth tables.
 
-The GIL is released while reading the live network. The caller must not mutate it concurrently.
-
 Args:
     ntk: The input logic network.
 
@@ -93,7 +91,6 @@ Raises:
 
                 std::unordered_map<mockturtle::node<Ntk>, kitty::dynamic_truth_table> node_to_tt{};
 
-                // convert vector implementation to unordered_map
                 ntk.foreach_node([&n_map, &node_to_tt](const auto& n)
                                  { node_to_tt.emplace(n, std::move(n_map.at(n))); });
                 return node_to_tt;
@@ -106,8 +103,6 @@ Raises:
         },
         nb::arg("ntk"),
         R"pb(Simulates all nodes of a network as truth tables.
-
-The GIL is released while reading the live network. The caller must not mutate it concurrently.
 
 Args:
     ntk: The input logic network.

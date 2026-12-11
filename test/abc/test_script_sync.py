@@ -30,7 +30,7 @@ def _locate_abc_rc() -> Path | None:
     Returns:
         Path to the resource file, or ``None`` if it could not be located.
     """
-    configured = os.environ.get("AIGVERSE_ABC_RC")
+    configured = os.environ.get("AIGVERSE_ABC_RC", "")
     if configured and Path(configured).is_file():
         return Path(configured)
 
@@ -109,7 +109,7 @@ def test_expansion_matches_abc_rc(name: str) -> None:
     if rc is None:
         # This check is the only thing standing between an upstream alias change
         # and silently wrong results, so where ABC is mandatory it must not skip.
-        if os.environ.get("AIGVERSE_REQUIRE_ABC"):
+        if os.environ.get("AIGVERSE_REQUIRE_ABC", ""):
             pytest.fail("AIGVERSE_REQUIRE_ABC is set, but no abc.rc was found next to the binary")
         pytest.skip("no abc.rc found; set AIGVERSE_ABC_RC to enable this check")
 

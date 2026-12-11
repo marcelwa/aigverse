@@ -47,7 +47,7 @@ def test_mapping_round_trip(namespace: ModuleType, named_klut_basic: NamedKlut, 
     scripted = namespace.run_script(source, namespace.if_.cmd(cut_size=2), output_type="klut")
     for result in (mapped, remapped, scripted):
         assert type(result) is (NamedKlut if named else Klut)
-        assert algorithms.equivalence_checking(aig, result)
+        assert algorithms.equivalence_checking(aig, result) is True
         assert algorithms.simulate(result) == before
         assert all(result.fanin_size(node) <= 2 for node in result.gates())
         if named:
@@ -102,7 +102,7 @@ def test_lut_input_can_explicitly_unmap_to_aig(
     source = named_klut_basic if named else Klut(named_klut_basic)
     result = namespace.run_script(source, command)
     assert type(result) is (NamedAig if named else Aig)
-    assert algorithms.equivalence_checking(source, result)
+    assert algorithms.equivalence_checking(source, result) is True
     if named:
         assert result.get_name(result.make_signal(result.pi_at(0))) == "a"
         assert result.get_output_name(0) == "out"
@@ -122,7 +122,7 @@ def test_default_aig_output_follows_native_store_behavior(
         return
     result = namespace.run_script(source, command)
     assert type(result) is (NamedAig if named else Aig)
-    assert algorithms.equivalence_checking(source, result)
+    assert algorithms.equivalence_checking(source, result) is True
     if named:
         assert [result.get_name(result.make_signal(result.pi_at(i))) for i in range(2)] == ["a", "b"]
         assert result.get_output_name(0) == "out"
@@ -166,7 +166,7 @@ def test_transfer_commands_without_abc(
     def transfer(argv: list[str], *, cwd: str, **_kwargs: object) -> subprocess.CompletedProcess[str]:
         assert argv[-1] == f"{read_command}; version; {write_command}"
         transferred = read_blif(Path(cwd, "in.blif")) if lut_input else read_aiger_into_aig(Path(cwd, "in.aig"))
-        assert algorithms.equivalence_checking(source, transferred)
+        assert algorithms.equivalence_checking(source, transferred) is True
         if output_type == "klut":
             write_blif(named_klut_basic, Path(cwd, "out.blif"))
         else:
@@ -176,7 +176,7 @@ def test_transfer_commands_without_abc(
     monkeypatch.setattr(subprocess, "run", transfer)
     result = namespace.run_script(source, "version", output_type=output_type, binary=sys.executable)
     assert isinstance(result, Klut if output_type == "klut" else Aig)
-    assert algorithms.equivalence_checking(source, result)
+    assert algorithms.equivalence_checking(source, result) is True
 
 
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
@@ -273,9 +273,9 @@ def test_existing_aig_wrappers_keep_their_input_contract(
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize("network", [Aig, Klut])
 @pytest.mark.parametrize("shape", ["constants", "direct", "no_outputs", "empty"])
-def test_mapping_zero_gate_networks(namespace: ModuleType, network: type[Any], shape: str) -> None:
+def test_mapping_zero_gate_networks(namespace: ModuleType, network: type[Aig | Klut], shape: str) -> None:
     """Gate-free networks map, except a completely empty one, which ABC rejects."""
-    source = network()
+    source: Any = network()
     if shape == "constants":
         source.create_po(source.get_constant(False))
         source.create_po(source.get_constant(True))
@@ -296,9 +296,9 @@ def test_mapping_zero_gate_networks(namespace: ModuleType, network: type[Any], s
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize("network", [NamedAig, NamedKlut])
-def test_direct_output_can_share_its_input_name(namespace: ModuleType, network: type[Any]) -> None:
+def test_direct_output_can_share_its_input_name(namespace: ModuleType, network: type[NamedAig | NamedKlut]) -> None:
     """An output driven directly by an input may carry that input's name."""
-    source = network()
+    source: Any = network()
     source.create_po(source.create_pi("shared"), "shared")
     result = namespace.if_(source)
     assert result.get_name(result.pi_at(0)) == "shared"
@@ -314,7 +314,7 @@ def test_mapping_numeric_boundaries_match_native_abc(
 ) -> None:
     """ABC accepts both ends of the validated option ranges."""
     result = namespace.if_(and_aig, cut_size=cut_size, cut_limit=cut_limit)
-    assert algorithms.equivalence_checking(and_aig, result)
+    assert algorithms.equivalence_checking(and_aig, result) is True
 
 
 @pytest.mark.usefixtures("abc_available")
@@ -331,9 +331,11 @@ def test_invalid_native_mapping_limits_report_an_abc_error(
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
 @pytest.mark.parametrize("network", [NamedAig, NamedKlut])
-def test_duplicate_output_labels_report_native_abc_failure(namespace: ModuleType, network: type[Any]) -> None:
+def test_duplicate_output_labels_report_native_abc_failure(
+    namespace: ModuleType, network: type[NamedAig | NamedKlut]
+) -> None:
     """Repeated output labels fail inside ABC."""
-    source = network()
+    source: Any = network()
     gate = source.create_and(source.create_pi("a"), source.create_pi("b"))
     source.create_po(gate, "duplicate")
     source.create_po(gate, "duplicate")
@@ -358,4 +360,4 @@ def test_lut_batches_return_failures_in_place(namespace: ModuleType, and_aig: Ai
     )
     assert isinstance(results[0], abc.AbcExecutionError)
     assert isinstance(results[1], Klut)
-    assert algorithms.equivalence_checking(and_aig, results[1])
+    assert algorithms.equivalence_checking(and_aig, results[1]) is True

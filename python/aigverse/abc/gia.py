@@ -44,6 +44,8 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, overload
 
+from typing_extensions import override
+
 from ._batch import run_many as _base_run_many
 from ._commands import If as ClassicIf
 from ._errors import AbcExecutionError, AbcTimeoutError
@@ -165,6 +167,7 @@ class If(CommandWrapper):
     """Maps a combinational AIG or k-LUT network using ABC's ``&if`` command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         cut_size: int = 6,
@@ -294,6 +297,7 @@ class Balance(CommandWrapper):
     """Runs ABC's ``&b`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         delay_only: bool = False,
@@ -384,6 +388,7 @@ class Resub(CommandWrapper):
     """Runs ABC's ``&resub`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         max_cut_size: int | None = None,
@@ -482,6 +487,7 @@ class Dc2(CommandWrapper):
     """Runs ABC's ``&dc2`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(*, update_levels: bool = True) -> Command:
         """Builds ABC's ``&dc2`` command without running it.
 
@@ -530,6 +536,7 @@ class Syn2(CommandWrapper):
     """Runs ABC's ``&syn2`` script on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         delay_relaxation: int | None = None,
@@ -634,6 +641,7 @@ class Syn3(CommandWrapper):
     """Runs ABC's ``&syn3`` script on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd() -> Command:
         """Builds ABC's ``&syn3`` command without running it.
 
@@ -679,6 +687,7 @@ class Syn4(CommandWrapper):
     """Runs ABC's ``&syn4`` script on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd() -> Command:
         """Builds ABC's ``&syn4`` command without running it.
 
@@ -724,6 +733,7 @@ class Fraig(CommandWrapper):
     """Runs ABC's ``&fraig`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(*, conflict_limit: int | None = None) -> Command:
         """Builds ABC's ``&fraig`` command without running it.
 
@@ -791,6 +801,7 @@ class Deepsyn(CommandWrapper):
     """Runs ABC's ``&deepsyn`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         timeout: float | None = None,
@@ -922,6 +933,7 @@ class Transduction(CommandWrapper):
     """Runs ABC's ``&transduction`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         transduction_type: int | None = None,
@@ -1069,6 +1081,7 @@ class Transtoch(CommandWrapper):
     """Runs ABC's ``&transtoch`` command on a network, or builds it as a command."""
 
     @staticmethod
+    @override
     def cmd(
         *,
         restarts: int | None = None,

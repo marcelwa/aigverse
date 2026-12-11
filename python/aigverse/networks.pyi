@@ -6,7 +6,9 @@ objects for structural manipulation.
 
 import enum
 from collections.abc import Iterator, Sequence
-from typing import TYPE_CHECKING, NoReturn, overload
+from typing import TYPE_CHECKING, Any, NoReturn, overload
+
+from typing_extensions import override
 
 import aigverse.utils
 
@@ -74,9 +76,11 @@ class AigSignal:
     def data(self) -> int:
         """Raw packed signal representation."""
 
+    @override
     def __hash__(self) -> int:
         """Returns a hash value for dictionary/set usage."""
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Returns whether two signals are equal.
 
@@ -87,6 +91,7 @@ class AigSignal:
                 ``True`` if equal, otherwise ``False``.
         """
 
+    @override
     def __ne__(self, other: object) -> bool:
         """Returns whether two signals are not equal.
 
@@ -329,6 +334,76 @@ class Aig:
             The corresponding index-list representation.
         """
 
+    def to_graph_tensors(
+        self,
+        node_encoding: NodeTensorEncoding = ...,
+        edge_encoding: EdgeTensorEncoding = ...,
+        *,
+        levels: bool = True,
+        fanouts: bool = False,
+        node_tts: bool = False,
+    ) -> dict[str, np.ndarray[tuple[int, int], np.dtype[Any]]]:
+        """Exports graph tensors for machine-learning workflows.
+
+        Returns sparse graph topology and features as DLPack-compatible arrays.
+
+        Edge encoding mapping:
+            - ``BINARY``: regular=0.0, inverted=1.0
+            - ``SIGNED``: regular=+1.0, inverted=-1.0
+            - ``ONE_HOT``: regular=[1.0, 0.0], inverted=[0.0, 1.0]
+
+        Node encoding mapping:
+            - ``INTEGER``: constant=0, pi=1, gate=2, po=3
+            - ``ONE_HOT``: [constant, pi, gate, po]
+
+        Args:
+            node_encoding: Node encoding mode as :class:`~aigverse.networks.NodeTensorEncoding`.
+            edge_encoding: Edge encoding mode as :class:`~aigverse.networks.EdgeTensorEncoding`.
+            levels: Appends logic level as a node feature.
+            fanouts: Appends fanout size as a node feature.
+            node_tts: Appends simulated node/output truth-table bits.
+
+        Returns:
+            A dictionary with ``edge_index`` (shape ``(2, E)``, dtype ``int64``),
+            ``edge_attr`` (shape ``(E, D_edge)``, dtype ``float32``), and ``node_attr``
+            (shape ``(N, D_node)``, dtype ``float32``).
+        """
+
+    def __len__(self) -> int:
+        """Returns the number of nodes."""
+
+    def __iter__(self) -> Iterator[int]:
+        """Returns an iterator over all nodes."""
+
+    def __contains__(self, value: object) -> bool:
+        """Returns whether a node index is contained in the network."""
+
+    def __bool__(self) -> bool:
+        """Returns ``True`` for non-trivial networks."""
+
+    def __copy__(self) -> Aig:
+        """Returns a shallow structural copy."""
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Aig:
+        """Returns a deep structural copy."""
+
+    def __setstate__(self, state: object) -> None:
+        """Restores a network from a pickled state tuple.
+
+        Args:
+            state: Tuple containing one index-list payload.
+
+        Raises:
+            ValueError: If the state shape or payload is invalid.
+        """
+
+    @override
+    def __getstate__(self) -> tuple[list[int]]:
+        """Returns pickle state as an index-list tuple.
+
+        Preserves only combinational structure and does not capture augmented view metadata.
+        """
+
     if TYPE_CHECKING:
         def to_networkx(
             self,
@@ -397,75 +472,6 @@ class Aig:
                     PO nodes (only for :class:`~aigverse.NamedAig`).
             """
 
-    def to_graph_tensors(
-        self,
-        node_encoding: NodeTensorEncoding = ...,
-        edge_encoding: EdgeTensorEncoding = ...,
-        *,
-        levels: bool = True,
-        fanouts: bool = False,
-        node_tts: bool = False,
-    ) -> dict:
-        """Exports graph tensors for machine-learning workflows.
-
-        Returns sparse graph topology and features as DLPack-compatible arrays.
-
-        Edge encoding mapping:
-            - ``BINARY``: regular=0.0, inverted=1.0
-            - ``SIGNED``: regular=+1.0, inverted=-1.0
-            - ``ONE_HOT``: regular=[1.0, 0.0], inverted=[0.0, 1.0]
-
-        Node encoding mapping:
-            - ``INTEGER``: constant=0, pi=1, gate=2, po=3
-            - ``ONE_HOT``: [constant, pi, gate, po]
-
-        Args:
-            node_encoding: Node encoding mode as :class:`~aigverse.networks.NodeTensorEncoding`.
-            edge_encoding: Edge encoding mode as :class:`~aigverse.networks.EdgeTensorEncoding`.
-            levels: Appends logic level as a node feature.
-            fanouts: Appends fanout size as a node feature.
-            node_tts: Appends simulated node/output truth-table bits.
-
-        Returns:
-            A dictionary with ``edge_index`` (shape ``(2, E)``, dtype ``int64``),
-            ``edge_attr`` (shape ``(E, D_edge)``, dtype ``float32``), and ``node_attr``
-            (shape ``(N, D_node)``, dtype ``float32``).
-        """
-
-    def __len__(self) -> int:
-        """Returns the number of nodes."""
-
-    def __iter__(self) -> Iterator[int]:
-        """Returns an iterator over all nodes."""
-
-    def __contains__(self, value: object) -> bool:
-        """Returns whether a node index is contained in the network."""
-
-    def __bool__(self) -> bool:
-        """Returns ``True`` for non-trivial networks."""
-
-    def __copy__(self) -> Aig:
-        """Returns a shallow structural copy."""
-
-    def __deepcopy__(self, memo: dict) -> Aig:
-        """Returns a deep structural copy."""
-
-    def __setstate__(self, state: object) -> None:
-        """Restores a network from a pickled state tuple.
-
-        Args:
-            state: Tuple containing one index-list payload.
-
-        Raises:
-            ValueError: If the state shape or payload is invalid.
-        """
-
-    def __getstate__(self) -> tuple:
-        """Returns pickle state as an index-list tuple.
-
-        Preserves only combinational structure and does not capture augmented view metadata.
-        """
-
 class NamedAig(Aig):
     """Extends a network with input/output and node names."""
 
@@ -481,18 +487,23 @@ class NamedAig(Aig):
     def __init__(self, ntk: Aig) -> None:
         """Creates a named view over an existing network."""
 
+    @override
     def clone(self) -> NamedAig:
         """Creates a structural copy including names."""
 
+    @override
     def __copy__(self) -> NamedAig:
         """Returns a shallow copy of the named view."""
 
-    def __deepcopy__(self, memo: dict) -> NamedAig:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> NamedAig:
         """Returns a deep copy of the named view."""
 
+    @override
     def create_pi(self, name: str = "") -> AigSignal:
         """Creates a primary input with an optional name."""
 
+    @override
     def create_po(self, f: AigSignal, name: str = "") -> int:
         """Creates a primary output with an optional name."""
 
@@ -535,13 +546,16 @@ class DepthAig(Aig):
     def __init__(self, ntk: Aig) -> None:
         """Creates a depth view over an existing network."""
 
+    @override
     def clone(self) -> DepthAig:
         """Creates a copy of the depth view."""
 
+    @override
     def __copy__(self) -> DepthAig:
         """Returns a shallow copy of the depth view."""
 
-    def __deepcopy__(self, memo: dict) -> DepthAig:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> DepthAig:
         """Returns a deep copy of the depth view."""
 
     @property
@@ -557,6 +571,7 @@ class DepthAig(Aig):
     def update_levels(self) -> None:
         """Recomputes level information."""
 
+    @override
     def create_po(self, f: AigSignal) -> int:
         """Creates an output and updates depth information."""
 
@@ -575,13 +590,16 @@ class FanoutAig(Aig):
     def __init__(self, ntk: FanoutAig) -> None:
         """Copies from another fanout view."""
 
+    @override
     def clone(self) -> FanoutAig:
         """Creates a structural copy of the fanout view."""
 
+    @override
     def __copy__(self) -> FanoutAig:
         """Returns a shallow copy of the fanout view."""
 
-    def __deepcopy__(self, memo: dict) -> FanoutAig:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> FanoutAig:
         """Returns a deep copy of the fanout view."""
 
     def fanouts(self, n: int) -> list[int]:
@@ -627,7 +645,7 @@ class AigCut:
     def __copy__(self) -> AigCut:
         """Returns a shallow copy of the cut view."""
 
-    def __deepcopy__(self, memo: dict) -> AigCut:
+    def __deepcopy__(self, memo: dict[int, Any]) -> AigCut:
         """Returns a deep copy of the cut view."""
 
     def nodes(self) -> list[int]:
@@ -713,18 +731,23 @@ class SequentialAig(Aig):
     def __init__(self) -> None:
         """Creates an empty sequential network."""
 
+    @override
     def clone(self) -> SequentialAig:
         """Creates a structural copy of the sequential network."""
 
+    @override
     def __copy__(self) -> SequentialAig:
         """Returns a shallow copy of the sequential network."""
 
-    def __deepcopy__(self, memo: dict) -> SequentialAig:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> SequentialAig:
         """Returns a deep copy of the sequential network."""
 
+    @override
     def create_pi(self) -> AigSignal:
         """Creates a primary input."""
 
+    @override
     def create_po(self, f: AigSignal) -> int:
         """Creates a primary output."""
 
@@ -735,12 +758,14 @@ class SequentialAig(Aig):
         """Creates a register input signal."""
 
     @property
+    @override
     def is_combinational(self) -> bool:
         """Whether the network is combinational."""
 
     def is_ci(self, n: int) -> bool:
         """Returns whether ``n`` is a combinational input."""
 
+    @override
     def is_pi(self, n: int) -> bool:
         """Returns whether ``n`` is a primary input."""
 
@@ -748,10 +773,12 @@ class SequentialAig(Aig):
         """Returns whether ``n`` is a register output."""
 
     @property
+    @override
     def num_pis(self) -> int:
         """Number of primary inputs."""
 
     @property
+    @override
     def num_pos(self) -> int:
         """Number of primary outputs."""
 
@@ -767,9 +794,11 @@ class SequentialAig(Aig):
     def num_registers(self) -> int:
         """Number of registers."""
 
+    @override
     def pi_at(self, index: int) -> int:
         """Returns primary input at ``index``."""
 
+    @override
     def po_at(self, index: int) -> AigSignal:
         """Returns primary output at ``index``."""
 
@@ -791,6 +820,7 @@ class SequentialAig(Aig):
     def register_at(self, index: int) -> AigRegister:
         """Returns metadata for register ``index``."""
 
+    @override
     def pi_index(self, n: int) -> int:
         """Returns PI index of node ``n``."""
 
@@ -812,9 +842,11 @@ class SequentialAig(Aig):
     def ri_to_ro(self, s: AigSignal) -> int:
         """Maps a register input signal to its output."""
 
+    @override
     def to_index_list(self) -> NoReturn:
         """Sequential networks cannot be encoded as combinational index lists."""
 
+    @override
     def to_graph_tensors(
         self,
         node_encoding: NodeTensorEncoding = ...,
@@ -826,12 +858,15 @@ class SequentialAig(Aig):
     ) -> NoReturn:
         """Sequential networks cannot be exported as combinational graph tensors."""
 
+    @override
     def __getstate__(self) -> NoReturn:
         """Sequential networks are not pickleable via combinational index-list state."""
 
+    @override
     def __setstate__(self, state: object) -> NoReturn:
         """Sequential networks cannot be restored from combinational index-list state."""
 
+    @override
     def to_edge_list(self, regular_weight: int = 0, inverted_weight: int = 1) -> AigEdgeList:
         """Converts the sequential network to an edge list.
 
@@ -846,9 +881,11 @@ class SequentialAig(Aig):
             The corresponding edge-list representation.
         """
 
+    @override
     def pis(self) -> list[int]:
         """Returns all primary input nodes."""
 
+    @override
     def pos(self) -> list[AigSignal]:
         """Returns all primary output signals."""
 
@@ -888,7 +925,7 @@ class Klut:
     def __copy__(self) -> Klut:
         """Returns an independent structural copy."""
 
-    def __deepcopy__(self, memo: dict) -> Klut:
+    def __deepcopy__(self, memo: dict[int, Any]) -> Klut:
         """Returns an independent structural copy."""
 
     @property
@@ -932,7 +969,8 @@ class Klut:
 
         Raises:
             ValueError: If the fanin count exceeds 32 or differs from the truth-table dimension.
-            IndexError: If a fanin does not exist.
+            IndexError: If a fanin in the unsigned 64-bit range does not exist.
+            TypeError: If a fanin cannot be converted to an unsigned 64-bit integer.
         """
 
     def get_node(self, s: int) -> int:
@@ -981,7 +1019,7 @@ class Klut:
         """Returns the number of nodes."""
 
     def __bool__(self) -> bool:
-        """Returns whether the network has inputs, gates, or outputs."""
+        """Returns ``True`` for non-trivial networks."""
 
     def __iter__(self) -> Iterator[int]:
         """Iterates over all nodes."""
@@ -990,7 +1028,7 @@ class Klut:
         """Returns whether an integer handle belongs to this network."""
 
     def create_buf(self, a: int) -> int:
-        """Creates a BUF function from existing signals."""
+        """Creates a buffer. Returns ``a`` unchanged."""
 
     def create_not(self, a: int) -> int:
         """Creates a NOT function from existing signals."""
@@ -1008,10 +1046,10 @@ class Klut:
         """Creates an XOR function from existing signals."""
 
     def create_lt(self, a: int, b: int) -> int:
-        """Creates an LT function from existing signals."""
+        """Creates a LUT computing a < b."""
 
     def create_le(self, a: int, b: int) -> int:
-        """Creates an LE function from existing signals."""
+        """Creates a LUT computing a <= b."""
 
     def create_maj(self, a: int, b: int, c: int) -> int:
         """Creates a MAJ function from existing signals."""
@@ -1053,29 +1091,34 @@ class NamedKlut(Klut):
     """A k-LUT network view with signal and interface names."""
 
     @overload
-    def __init__(self, ntk: NamedKlut) -> None:
-        """Copies names while sharing network storage. Use clone() for independence."""
-
-    @overload
     def __init__(self) -> None:
         """Creates an empty view."""
+
+    @overload
+    def __init__(self, ntk: NamedKlut) -> None:
+        """Copies names while sharing network storage. Use clone() for independence."""
 
     @overload
     def __init__(self, ntk: Klut) -> None:
         """Creates a view sharing the network's storage. Use clone() for independence."""
 
+    @override
     def clone(self) -> NamedKlut:
         """Creates an independent network and rebuilds view metadata."""
 
+    @override
     def __copy__(self) -> NamedKlut:
         """Returns an independent copy of the view."""
 
-    def __deepcopy__(self, memo: dict) -> NamedKlut:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> NamedKlut:
         """Returns an independent copy of the view."""
 
+    @override
     def create_pi(self, name: str = "") -> int:
         """Creates an optionally named primary input."""
 
+    @override
     def create_po(self, f: int, name: str = "") -> int:
         """Creates an optionally named primary output."""
 
@@ -1104,11 +1147,7 @@ class NamedKlut(Klut):
         """Returns a primary output's name."""
 
 class DepthKlut(Klut):
-    """A k-LUT network view with unit-cost LUT levels.
-
-    Very deep chains can overflow the native stack and terminate the process.
-    The limit depends on the platform and thread stack.
-    """
+    """A k-LUT network view with unit-cost LUT levels."""
 
     @overload
     def __init__(self) -> None:
@@ -1118,13 +1157,16 @@ class DepthKlut(Klut):
     def __init__(self, ntk: Klut) -> None:
         """Creates a view sharing the network's storage. Use clone() for independence."""
 
+    @override
     def clone(self) -> DepthKlut:
         """Creates an independent network and rebuilds view metadata."""
 
+    @override
     def __copy__(self) -> DepthKlut:
         """Returns an independent copy of the view."""
 
-    def __deepcopy__(self, memo: dict) -> DepthKlut:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> DepthKlut:
         """Returns an independent copy of the view."""
 
     @property
@@ -1135,13 +1177,14 @@ class DepthKlut(Klut):
         """Returns the level of a node."""
 
     def is_on_critical_path(self, n: int) -> bool:
-        """Recomputes levels and returns whether a node lies on a critical path."""
+        """Recomputes critical paths and returns whether a node lies on one."""
 
     def update_levels(self) -> None:
-        """Recomputes levels and critical paths from current outputs."""
+        """Refreshes the network depth from current outputs."""
 
+    @override
     def create_po(self, f: int) -> int:
-        """Creates an output and recomputes levels from all current outputs."""
+        """Creates an output and refreshes the network depth."""
 
 class FanoutKlut(Klut):
     """A k-LUT network view with gate fanout lists."""
@@ -1154,13 +1197,16 @@ class FanoutKlut(Klut):
     def __init__(self, ntk: Klut) -> None:
         """Creates a view sharing the network's storage. Use clone() for independence."""
 
+    @override
     def clone(self) -> FanoutKlut:
         """Creates an independent network and rebuilds view metadata."""
 
+    @override
     def __copy__(self) -> FanoutKlut:
         """Returns an independent copy of the view."""
 
-    def __deepcopy__(self, memo: dict) -> FanoutKlut:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> FanoutKlut:
         """Returns an independent copy of the view."""
 
     def update_fanout(self) -> None:
@@ -1207,6 +1253,7 @@ class AigEdge:
 
     @weight.setter
     def weight(self, arg: int, /) -> None: ...
+    @override
     def __eq__(self, other: object) -> bool:
         """Checks whether two edges are equal.
 
@@ -1217,6 +1264,7 @@ class AigEdge:
             ``True`` if ``other`` is an edge with equal fields, otherwise ``False``.
         """
 
+    @override
     def __ne__(self, other: object) -> bool:
         """Checks whether two edges are not equal.
 

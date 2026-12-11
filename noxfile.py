@@ -27,7 +27,7 @@ nox.options.default_venv_backend = "uv"
 
 PYTHON_ALL_VERSIONS = ["3.11", "3.12", "3.13", "3.14", "3.15", "3.15t"]
 
-if os.environ.get("CI", None):
+if os.environ.get("CI", ""):
     nox.options.error_on_missing_interpreters = True
 
 
@@ -196,7 +196,10 @@ def _build_or_reuse_wheel(
     Returns:
         Path to the built wheel.
     """
-    key = (group, _wheel_tag(session.python))
+    python = session.python
+    if not isinstance(python, str):
+        session.error("Wheel builds require a single Python version")
+    key = (group, _wheel_tag(python))
     cached = _BUILT_WHEELS.get(key)
     if cached is not None and cached.is_file():
         session.log(f"reusing {cached.name}, already built for {key[1]}")
@@ -359,7 +362,7 @@ def _find_abc() -> str | None:
     Returns:
         Path to an executable ABC, or None if none was found.
     """
-    configured = os.environ.get("AIGVERSE_ABC")
+    configured = os.environ.get("AIGVERSE_ABC", "")
     if configured:
         # Accepting the variable unvalidated would let the docs build start and
         # then fail much later, when an example actually invokes ABC.

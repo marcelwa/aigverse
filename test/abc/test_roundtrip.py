@@ -43,7 +43,7 @@ def test_scripts_preserve_equivalence(script: str) -> None:
     assert result.num_pis == aig.num_pis
     assert result.num_pos == aig.num_pos
     assert result.num_gates <= aig.num_gates
-    assert equivalence_checking(aig, result)
+    assert equivalence_checking(aig, result) is True
 
 
 @pytest.mark.parametrize("command", ["balance", "rewrite", "refactor", "resub"])
@@ -54,7 +54,7 @@ def test_individual_commands_preserve_equivalence(command: str) -> None:
 
     assert result.num_pis == aig.num_pis
     assert result.num_pos == aig.num_pos
-    assert equivalence_checking(aig, result)
+    assert equivalence_checking(aig, result) is True
 
 
 def test_command_options_reach_abc() -> None:
@@ -67,8 +67,8 @@ def test_command_options_reach_abc() -> None:
     plain = abc.rewrite(aig)
     zero_cost = abc.rewrite(aig, zero_cost=True)
 
-    assert equivalence_checking(aig, plain)
-    assert equivalence_checking(aig, zero_cost)
+    assert equivalence_checking(aig, plain) is True
+    assert equivalence_checking(aig, zero_cost) is True
     assert zero_cost.num_gates <= plain.num_gates
 
 
@@ -79,7 +79,7 @@ def test_gia_space_round_trips() -> None:
 
     assert result.num_pis == aig.num_pis
     assert result.num_pos == aig.num_pos
-    assert equivalence_checking(aig, result)
+    assert equivalence_checking(aig, result) is True
 
 
 @pytest.mark.parametrize(
@@ -97,7 +97,7 @@ def test_gia_commands_preserve_equivalence(command: str) -> None:
 
     assert result.num_pis == aig.num_pis
     assert result.num_pos == aig.num_pos
-    assert equivalence_checking(aig, result)
+    assert equivalence_checking(aig, result) is True
 
 
 def test_gia_resub_with_options_preserves_equivalence() -> None:
@@ -106,7 +106,7 @@ def test_gia_resub_with_options_preserves_equivalence() -> None:
     result = abc.gia.resub(
         aig, max_cut_size=12, max_inserts=4, min_saved=2, fast=True, preserve_levels=False, abc_verbose=True
     )
-    assert equivalence_checking(aig, result)
+    assert equivalence_checking(aig, result) is True
 
 
 def test_gia_synthesis_reaches_depth_the_classic_scripts_cannot() -> None:
@@ -121,7 +121,7 @@ def test_gia_synthesis_reaches_depth_the_classic_scripts_cannot() -> None:
 
     assert DepthAig(result).num_levels < DepthAig(aig).num_levels
     assert DepthAig(result).num_levels < DepthAig(abc.resyn2(aig)).num_levels
-    assert equivalence_checking(aig, result)
+    assert equivalence_checking(aig, result) is True
 
 
 def test_gia_scripts_fail_without_the_flag(and_aig: AigType) -> None:
@@ -297,7 +297,7 @@ def test_high_effort_commands_preserve_equivalence(call: Callable[[AigType], Aig
 
     assert result.num_pis == aig.num_pis
     assert result.num_pos == aig.num_pos
-    assert equivalence_checking(aig, result)
+    assert equivalence_checking(aig, result) is True
 
 
 def test_gia_cec_agrees_with_aigverse() -> None:
@@ -306,7 +306,7 @@ def test_gia_cec_agrees_with_aigverse() -> None:
     optimized = abc.compress2rs(aig)
 
     assert abc.gia.cec(aig, optimized) is abc.CecStatus.EQUIVALENT
-    assert equivalence_checking(aig, optimized)
+    assert equivalence_checking(aig, optimized) is True
 
 
 def test_gia_cec_detects_a_difference() -> None:
@@ -320,7 +320,7 @@ def test_gia_cec_detects_a_difference() -> None:
     right.create_po(right.create_or(c, d))
 
     assert abc.gia.cec(left, right) is abc.CecStatus.NOT_EQUIVALENT
-    assert not equivalence_checking(left, right)
+    assert equivalence_checking(left, right) is False
 
 
 def test_gia_cec_rejects_mismatched_interfaces(and_aig: AigType) -> None:
@@ -587,7 +587,7 @@ def test_a_sequential_optimization_is_equivalence_preserving(
         result = getattr(abc, script)(ntk)
 
         assert result.num_registers == ntk.num_registers
-        assert equivalence_checking(ntk, result)
+        assert equivalence_checking(ntk, result) is True
 
 
 def test_a_requested_reshape_is_not_refused(lfsr: Callable[..., SequentialAig]) -> None:
