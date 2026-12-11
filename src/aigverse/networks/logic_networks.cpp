@@ -15,11 +15,12 @@
 #include <mockturtle/views/fanout_view.hpp>
 #include <mockturtle/views/names_view.hpp>
 #include <nanobind/nanobind.h>
-#include <nanobind/stl/optional.h>  // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/pair.h>      // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/string.h>    // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/tuple.h>     // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/vector.h>    // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/optional.h>    // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/pair.h>        // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/string.h>      // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/tuple.h>       // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/unique_ptr.h>  // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/vector.h>      // NOLINT(misc-include-cleaner)
 
 #include <algorithm>
 #include <cctype>
@@ -27,7 +28,9 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -136,6 +139,48 @@ void check_node(const NetworkOrView& ntk, const NodeType& n)
     if (static_cast<uint64_t>(ntk.node_to_index(n)) >= static_cast<uint64_t>(ntk.size()))
     {
         throw nb::index_error("node index out of range");
+    }
+}
+
+/**
+ * @brief Copies a view onto an independent clone of its network.
+ *
+ * Native view copies share the network storage with their source, and depth/fanout copies also share their node maps,
+ * which point back at the source view.
+ *
+ * @tparam Ntk Underlying network type.
+ * @tparam View Named, depth, fanout, or sequential view over `Ntk`.
+ * @param view View to copy.
+ * @return Heap-allocated copy, so that registered events and node maps refer to its final address.
+ */
+template <typename Ntk, typename View>
+std::unique_ptr<View> clone_view(const View& view)
+{
+    if constexpr (std::is_same_v<View, mockturtle::names_view<Ntk>>)
+    {
+        auto result                = std::make_unique<View>(view);
+        static_cast<Ntk&>(*result) = view.Ntk::clone();
+        return result;
+    }
+    else if constexpr (std::is_same_v<View, mockturtle::sequential<Ntk>>)
+    {
+        auto result                  = std::make_unique<View>(view.Ntk::clone()._storage);
+        *result->_sequential_storage = *view._sequential_storage;
+        return result;
+    }
+    else
+    {
+        auto result      = std::make_unique<View>();
+        result->_storage = view.Ntk::clone()._storage;
+        if constexpr (std::is_same_v<View, mockturtle::depth_view<Ntk>>)
+        {
+            result->update_levels();
+        }
+        else
+        {
+            result->update_fanout();
+        }
+        return result;
     }
 }
 
@@ -636,17 +681,14 @@ Preserves only combinational structure and does not capture augmented view metad
     nb::class_<NamedNtk, Ntk>(m, fmt::format("Named{}", network_name).c_str(),
                               R"pb(Extends a network with input/output and node names.)pb")
         .def(nb::init<>(), R"pb(Creates an empty named view.)pb")
-        .def(nb::init<const NamedNtk&>(), nb::arg("ntk"), R"pb(Copies from another named view.)pb")
+        .def(nb::init<const NamedNtk&>(), nb::arg("ntk"),
+             R"pb(Copies names while sharing network storage. Use clone() for independence.)pb")
         .def(nb::init<const Ntk&>(), nb::arg("ntk"), R"pb(Creates a named view over an existing network.)pb")
+        .def("clone", &clone_view<Ntk, NamedNtk>, R"pb(Creates an independent copy.)pb")
+        .def("__copy__", &clone_view<Ntk, NamedNtk>, R"pb(Returns an independent copy.)pb")
         .def(
-            "clone", [](const NamedNtk& ntk) { return NamedNtk{ntk}; },
-            R"pb(Creates a structural copy including names.)pb")
-        .def(
-            "__copy__", [](const NamedNtk& ntk) { return NamedNtk{ntk}; },
-            R"pb(Returns a shallow copy of the named view.)pb")
-        .def(
-            "__deepcopy__", [](const NamedNtk& ntk, const nb::dict&) { return NamedNtk{ntk}; }, nb::arg("memo"),
-            R"pb(Returns a deep copy of the named view.)pb")
+            "__deepcopy__", [](const NamedNtk& ntk, const nb::dict&) { return clone_view<Ntk>(ntk); }, nb::arg("memo"),
+            R"pb(Returns an independent copy.)pb")
         .def("create_pi", &NamedNtk::create_pi, nb::arg("name") = "",
              R"pb(Creates a primary input with an optional name.)pb")
         .def("create_po", &NamedNtk::create_po, nb::arg("f"), nb::arg("name") = "",
@@ -675,16 +717,13 @@ Preserves only combinational structure and does not capture augmented view metad
     nb::class_<DepthNtk, Ntk>(m, fmt::format("Depth{}", network_name).c_str(),
                               R"pb(Extends a network with depth information.)pb")
         .def(nb::init<>(), R"pb(Creates an empty depth view.)pb")
-        .def(nb::init<const DepthNtk&>(), nb::arg("ntk"), R"pb(Copies from another depth view.)pb")
-        .def(nb::init<const Ntk&>(), nb::arg("ntk"), R"pb(Creates a depth view over an existing network.)pb")
+        .def(nb::init<const Ntk&>(), nb::arg("ntk"),
+             R"pb(Creates a depth view sharing the network's storage. Use clone() for independence.)pb")
+        .def("clone", &clone_view<Ntk, DepthNtk>, R"pb(Creates an independent copy.)pb")
+        .def("__copy__", &clone_view<Ntk, DepthNtk>, R"pb(Returns an independent copy.)pb")
         .def(
-            "clone", [](const DepthNtk& ntk) { return DepthNtk{ntk}; }, R"pb(Creates a copy of the depth view.)pb")
-        .def(
-            "__copy__", [](const DepthNtk& ntk) { return DepthNtk{ntk}; },
-            R"pb(Returns a shallow copy of the depth view.)pb")
-        .def(
-            "__deepcopy__", [](const DepthNtk& ntk, const nb::dict&) { return DepthNtk{ntk}; }, nb::arg("memo"),
-            R"pb(Returns a deep copy of the depth view.)pb")
+            "__deepcopy__", [](const DepthNtk& ntk, const nb::dict&) { return clone_view<Ntk>(ntk); }, nb::arg("memo"),
+            R"pb(Returns an independent copy.)pb")
         .def_prop_ro("num_levels", &DepthNtk::depth, R"pb(Current network depth in levels.)pb")
         .def(
             "level",
@@ -717,17 +756,13 @@ Preserves only combinational structure and does not capture augmented view metad
     nb::class_<FanoutNtk, Ntk>(m, fmt::format("Fanout{}", network_name).c_str(),
                                R"pb(Extends a network with fanout information.)pb")
         .def(nb::init<>(), R"pb(Creates an empty fanout view.)pb")
-        .def(nb::init<const Ntk&>(), nb::arg("ntk"), R"pb(Creates a fanout view over an existing network.)pb")
-        .def(nb::init<const FanoutNtk&>(), nb::arg("ntk"), R"pb(Copies from another fanout view.)pb")
+        .def(nb::init<const Ntk&>(), nb::arg("ntk"),
+             R"pb(Creates a fanout view sharing the network's storage. Use clone() for independence.)pb")
+        .def("clone", &clone_view<Ntk, FanoutNtk>, R"pb(Creates an independent copy.)pb")
+        .def("__copy__", &clone_view<Ntk, FanoutNtk>, R"pb(Returns an independent copy.)pb")
         .def(
-            "clone", [](const FanoutNtk& ntk) { return FanoutNtk{ntk}; },
-            R"pb(Creates a structural copy of the fanout view.)pb")
-        .def(
-            "__copy__", [](const FanoutNtk& ntk) { return FanoutNtk{ntk}; },
-            R"pb(Returns a shallow copy of the fanout view.)pb")
-        .def(
-            "__deepcopy__", [](const FanoutNtk& ntk, const nb::dict&) { return FanoutNtk{ntk}; }, nb::arg("memo"),
-            R"pb(Returns a deep copy of the fanout view.)pb")
+            "__deepcopy__", [](const FanoutNtk& ntk, const nb::dict&) { return clone_view<Ntk>(ntk); }, nb::arg("memo"),
+            R"pb(Returns an independent copy.)pb")
         .def(
             "fanouts",
             [](const FanoutNtk& ntk, const Node& n)
@@ -882,15 +917,11 @@ Returns:
     nb::class_<SequentialNtk, Ntk>(m, fmt::format("Sequential{}", network_name).c_str(),
                                    R"pb(Represents a sequential network with register interfaces.)pb")
         .def(nb::init<>(), R"pb(Creates an empty sequential network.)pb")
+        .def("clone", &clone_view<Ntk, SequentialNtk>, R"pb(Creates an independent copy.)pb")
+        .def("__copy__", &clone_view<Ntk, SequentialNtk>, R"pb(Returns an independent copy.)pb")
         .def(
-            "clone", [](const SequentialNtk& ntk) { return SequentialNtk{ntk}; },
-            R"pb(Creates a structural copy of the sequential network.)pb")
-        .def(
-            "__copy__", [](const SequentialNtk& ntk) { return SequentialNtk{ntk}; },
-            R"pb(Returns a shallow copy of the sequential network.)pb")
-        .def(
-            "__deepcopy__", [](const SequentialNtk& ntk, const nb::dict&) { return SequentialNtk{ntk}; },
-            nb::arg("memo"), R"pb(Returns a deep copy of the sequential network.)pb")
+            "__deepcopy__", [](const SequentialNtk& ntk, const nb::dict&) { return clone_view<Ntk>(ntk); },
+            nb::arg("memo"), R"pb(Returns an independent copy.)pb")
         .def("create_pi", &SequentialNtk::create_pi, R"pb(Creates a primary input.)pb")
         .def("create_po", &SequentialNtk::create_po, nb::arg("f"), R"pb(Creates a primary output.)pb")
         .def("create_ro", &SequentialNtk::create_ro, R"pb(Creates a register output node.)pb")

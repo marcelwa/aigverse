@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import gc
 from typing import TYPE_CHECKING
 
 import pytest
@@ -75,6 +76,19 @@ def test_depth_aig_clone_and_copy_preserve_wrapper_type(depth_aig_single_and: tu
         assert isinstance(candidate, DepthAig)
         assert candidate.num_levels == 1
         assert candidate.level(candidate.get_node(gate)) == 1
+        candidate.create_po(candidate.create_and(gate, ~candidate.make_signal(candidate.pi_at(0))))
+        assert candidate.num_levels == 2
+    assert aig.num_levels == 1
+    assert aig.num_pos == 1
+
+    # Copies must not keep references into the source view.
+    source = aig.clone()
+    detached = (source.clone(), DepthAig(source))
+    del source
+    gc.collect()
+    for candidate in detached:
+        candidate.create_po(candidate.create_and(gate, ~candidate.make_signal(candidate.pi_at(1))))
+        assert candidate.num_levels == 2
 
 
 def test_depth_aig_out_of_range_node_raises(depth_aig_single_and: tuple[DepthAig, AigSignal]) -> None:
