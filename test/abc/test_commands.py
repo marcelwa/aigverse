@@ -21,6 +21,7 @@ from aigverse.abc import (
     CommandWrapper,
     balance,
     gia,
+    if_,
     orchestrate,
     refactor,
     resub,
@@ -70,6 +71,18 @@ def _command_for(run: Callable[[], object]) -> str:
         (resub.cmd, "resub"),
         (lambda: resub.cmd(max_cut_size=6), "resub -K 6"),
         (lambda: resub.cmd(max_cut_size=12, max_inserts=2), "resub -K 12 -N 2"),
+        (if_.cmd, "if -K 6 -C 8"),
+        (
+            lambda: if_.cmd(
+                cut_size=4,
+                cut_limit=12,
+                area_oriented_mapping=True,
+                area_flow_rounds=0,
+                ela_rounds=3,
+                delay_relaxation=20,
+            ),
+            "if -K 4 -C 12 -F 0 -A 3 -R 20 -a",
+        ),
     ],
     ids=[
         "balance-default",
@@ -86,6 +99,8 @@ def _command_for(run: Callable[[], object]) -> str:
         "resub-default",
         "resub-cut-size",
         "resub-cut-size-and-inserts",
+        "if-default",
+        "if-all-options",
     ],
 )
 def test_options_translate_to_abc_switches(build: Callable[[], Command], expected: str) -> None:
@@ -114,8 +129,23 @@ def test_level_switch_is_inverted() -> None:
         (lambda: resub.cmd(max_cut_size=3), "max_cut_size must be between 4 and 16"),
         (lambda: resub.cmd(max_cut_size=17), "max_cut_size must be between 4 and 16"),
         (lambda: resub.cmd(max_inserts=4), "max_inserts must be between 0 and 3"),
+        (lambda: if_.cmd(cut_size=1), "cut_size must be between 2 and 32"),
+        (lambda: gia.if_.cmd(cut_limit=4096), "cut_limit must be between 1 and 4095"),
+        (lambda: if_.cmd(delay_relaxation=-1), "delay_relaxation must be at least 0"),
+        (lambda: gia.if_.cmd(cut_size=2.5), "cut_size must be an integer"),  # ty: ignore[invalid-argument-type]
+        (lambda: if_.cmd(ela_rounds=2**31), "ela_rounds must be an integer no larger than 2147483647"),
     ],
-    ids=["refactor-support", "resub-cut-too-small", "resub-cut-too-large", "resub-inserts"],
+    ids=[
+        "refactor-support",
+        "resub-cut-too-small",
+        "resub-cut-too-large",
+        "resub-inserts",
+        "if-cut-too-small",
+        "gia-if-cut-limit-too-large",
+        "if-negative-relaxation",
+        "gia-if-non-integer",
+        "if-above-int-max",
+    ],
 )
 def test_out_of_range_options_are_rejected(build: Callable[[], Command], message: str) -> None:
     """Values ABC would reject are caught while the command is built, before any
@@ -150,6 +180,18 @@ def test_out_of_range_options_are_rejected(build: Callable[[], Command], message
         (gia.syn3.cmd, "&syn3"),
         (gia.syn4.cmd, "&syn4"),
         (lambda: gia.fraig.cmd(conflict_limit=100), "&fraig -C 100"),
+        (gia.if_.cmd, "&st; &if -K 6 -C 8"),
+        (
+            lambda: gia.if_.cmd(
+                cut_size=4,
+                cut_limit=12,
+                area_oriented_mapping=True,
+                area_flow_rounds=0,
+                ela_rounds=3,
+                delay_relaxation=20,
+            ),
+            "&st; &if -K 4 -C 12 -F 0 -A 3 -R 20 -a",
+        ),
     ],
     ids=[
         "gia-balance-default",
@@ -165,6 +207,8 @@ def test_out_of_range_options_are_rejected(build: Callable[[], Command], message
         "gia-syn3",
         "gia-syn4",
         "gia-fraig-conflict-limit",
+        "gia-if-default",
+        "gia-if-all-options",
     ],
 )
 def test_gia_options_translate_to_abc_switches(build: Callable[[], Command], expected: str) -> None:
@@ -306,8 +350,9 @@ def test_a_command_is_hashable_and_compares_by_its_text() -> None:
         (lambda ntk, exe: refactor(ntk, max_support=12, binary=exe), lambda: refactor.cmd(max_support=12)),
         (lambda ntk, exe: resub(ntk, max_cut_size=12, binary=exe), lambda: resub.cmd(max_cut_size=12)),
         (lambda ntk, exe: orchestrate(ntk, odc_levels=2, binary=exe), lambda: orchestrate.cmd(odc_levels=2)),
+        (lambda ntk, exe: if_(ntk, ela_rounds=0, binary=exe), lambda: if_.cmd(ela_rounds=0)),
     ],
-    ids=["balance", "rewrite", "refactor", "resub", "orchestrate"],
+    ids=["balance", "rewrite", "refactor", "resub", "orchestrate", "if"],
 )
 @requires_posix
 def test_a_call_issues_the_command_it_builds(
@@ -361,8 +406,9 @@ def test_a_call_issues_the_command_it_builds(
             lambda: gia.transduction.cmd(fanin_sort=2),
         ),
         (lambda ntk, exe: gia.transtoch(ntk, restarts=2, binary=exe), lambda: gia.transtoch.cmd(restarts=2)),
+        (lambda ntk, exe: gia.if_(ntk, cut_size=4, binary=exe), lambda: gia.if_.cmd(cut_size=4)),
     ],
-    ids=["balance", "resub", "dc2", "syn2", "syn3", "syn4", "fraig", "deepsyn", "transduction", "transtoch"],
+    ids=["balance", "resub", "dc2", "syn2", "syn3", "syn4", "fraig", "deepsyn", "transduction", "transtoch", "if"],
 )
 @requires_posix
 def test_a_gia_call_issues_its_command_through_the_gia_transfer(
@@ -389,7 +435,7 @@ def test_a_gia_call_issues_its_command_through_the_gia_transfer(
     # prepends a `source` step to what ABC is actually asked to run.
     assert "&read in.aig" in script
     assert "read_aiger" not in script
-    assert script.endswith("&write -n out.aig")
+    assert script.endswith(("&write -n out.aig", "&put; write_blif out.blif"))
 
 
 def test_a_call_rejects_an_out_of_range_option_before_it_needs_abc(
@@ -411,12 +457,14 @@ def test_a_call_rejects_an_out_of_range_option_before_it_needs_abc(
 
 
 _WRAPPERS = {
+    "if_": if_,
     "balance": balance,
     "rewrite": rewrite,
     "refactor": refactor,
     "resub": resub,
     "orchestrate": orchestrate,
     "gia.balance": gia.balance,
+    "gia.if_": gia.if_,
     "gia.resub": gia.resub,
     "gia.dc2": gia.dc2,
     "gia.syn2": gia.syn2,

@@ -20,28 +20,168 @@ that ``preserve_levels=False`` reads as what it does.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, overload
 
 from typing_extensions import override
 
 from ._options import check_option
-from ._runner import AigT, Command, CommandWrapper, run_script
+from ._runner import AigT, Command, CommandWrapper, run_aig_script
+from ._runner import run_script as _run_script
 
 if TYPE_CHECKING:
     import os
 
+    from ..networks import Aig, Klut, NamedAig, NamedKlut
+
 __all__ = [
     "Balance",
+    "If",
     "Orchestrate",
     "Refactor",
     "Resub",
     "Rewrite",
     "balance",
+    "if_",
     "orchestrate",
     "refactor",
     "resub",
     "rewrite",
 ]
+
+
+class If(CommandWrapper):
+    """Maps a combinational AIG or k-LUT network using ABC's ``if`` command.
+
+    ABC strashes and balances k-LUT input before mapping; AIG input skips that
+    preprocessing.
+    """
+
+    @staticmethod
+    @override
+    def cmd(
+        *,
+        cut_size: int = 6,
+        cut_limit: int = 8,
+        area_oriented_mapping: bool = False,
+        area_flow_rounds: int | None = None,
+        ela_rounds: int | None = None,
+        delay_relaxation: int | None = None,
+    ) -> Command:
+        """Builds ABC's priority-cut LUT mapping command.
+
+        Args:
+            cut_size: Maximum LUT inputs (2 through 32).
+            cut_limit: Maximum priority cuts per node (1 through 4095).
+            area_oriented_mapping: Optimize area instead of delay.
+            area_flow_rounds: Area-flow recovery iterations (``-F``), at least
+                zero; ``None`` keeps ABC's default of 1.
+            ela_rounds: Exact-area recovery iterations (``-A``), at least zero;
+                ``None`` keeps ABC's default of 2.
+            delay_relaxation: Delay relaxation percentage (``-R``), at least
+                zero; ``None`` keeps ABC's default of 0.
+
+        Returns:
+            The command, ready for :func:`~aigverse.abc.run_script` or
+            :func:`~aigverse.abc.run_many` with ``output_type='klut'``.
+
+        Raises:
+            ValueError: If an option is outside the range ABC accepts.
+        """
+        command = "if"
+        for switch, value, name in (
+            ("K", cut_size, "cut_size"),
+            ("C", cut_limit, "cut_limit"),
+            ("F", area_flow_rounds, "area_flow_rounds"),
+            ("A", ela_rounds, "ela_rounds"),
+            ("R", delay_relaxation, "delay_relaxation"),
+        ):
+            if value is None:
+                continue
+            check_option("if", switch, value, name=name)
+            command += f" -{switch} {value}"
+        if area_oriented_mapping:
+            command += " -a"
+        return Command(command)
+
+    @overload
+    def __call__(
+        self,
+        ntk: NamedAig | NamedKlut,
+        *,
+        cut_size: int = ...,
+        cut_limit: int = ...,
+        area_oriented_mapping: bool = ...,
+        area_flow_rounds: int | None = ...,
+        ela_rounds: int | None = ...,
+        delay_relaxation: int | None = ...,
+        timeout: float | None = ...,
+        verbose: bool = ...,
+        binary: str | os.PathLike[str] | None = ...,
+    ) -> NamedKlut: ...
+
+    @overload
+    def __call__(
+        self,
+        ntk: Aig | Klut,
+        *,
+        cut_size: int = ...,
+        cut_limit: int = ...,
+        area_oriented_mapping: bool = ...,
+        area_flow_rounds: int | None = ...,
+        ela_rounds: int | None = ...,
+        delay_relaxation: int | None = ...,
+        timeout: float | None = ...,
+        verbose: bool = ...,
+        binary: str | os.PathLike[str] | None = ...,
+    ) -> Klut: ...
+
+    def __call__(
+        self,
+        ntk: Aig | Klut,
+        *,
+        cut_size: int = 6,
+        cut_limit: int = 8,
+        area_oriented_mapping: bool = False,
+        area_flow_rounds: int | None = None,
+        ela_rounds: int | None = None,
+        delay_relaxation: int | None = None,
+        timeout: float | None = None,
+        verbose: bool = False,
+        binary: str | os.PathLike[str] | None = None,
+    ) -> Klut:
+        """Maps a network into k-LUTs without changing its source.
+
+        Args:
+            ntk: A combinational AIG or k-LUT network.
+            cut_size: Maximum LUT inputs (2 through 32).
+            cut_limit: Maximum priority cuts per node (1 through 4095).
+            area_oriented_mapping: Optimize area instead of delay.
+            area_flow_rounds: Area-flow recovery iterations, or ``None`` for 1.
+            ela_rounds: Exact-area recovery iterations, or ``None`` for 2.
+            delay_relaxation: Delay relaxation percentage, or ``None`` for 0.
+            timeout: Seconds to wait for ABC to terminate, or ``None`` for no limit.
+            verbose: If ``True``, print everything ABC wrote.
+            binary: Overrides the resolved ABC executable for this call only.
+
+        Returns:
+            A ``NamedKlut`` for a named input, otherwise a ``Klut``.
+
+        Raises:
+            ValueError: If an option is invalid or the input is sequential.
+        """
+        command = self.cmd(
+            cut_size=cut_size,
+            cut_limit=cut_limit,
+            area_oriented_mapping=area_oriented_mapping,
+            area_flow_rounds=area_flow_rounds,
+            ela_rounds=ela_rounds,
+            delay_relaxation=delay_relaxation,
+        )
+        return _run_script(ntk, command, output_type="klut", timeout=timeout, verbose=verbose, binary=binary)
+
+
+if_: Final[If] = If()
+"""Maps to k-LUTs with ABC's ``if`` command, or builds it; see :class:`If`."""
 
 
 class Balance(CommandWrapper):
@@ -116,7 +256,7 @@ class Balance(CommandWrapper):
             duplicate=duplicate,
             duplicate_critical=duplicate_critical,
         )
-        return run_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
+        return run_aig_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
 
 
 balance: Final[Balance] = Balance()
@@ -174,7 +314,7 @@ class Rewrite(CommandWrapper):
             The optimized network, of the same type as ``ntk``.
         """
         command = self.cmd(preserve_levels=preserve_levels, zero_cost=zero_cost)
-        return run_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
+        return run_aig_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
 
 
 rewrite: Final[Rewrite] = Rewrite()
@@ -270,7 +410,7 @@ class Refactor(CommandWrapper):
             preserve_levels=preserve_levels,
             zero_cost=zero_cost,
         )
-        return run_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
+        return run_aig_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
 
 
 refactor: Final[Refactor] = Refactor()
@@ -388,7 +528,7 @@ class Resub(CommandWrapper):
             preserve_levels=preserve_levels,
             zero_cost=zero_cost,
         )
-        return run_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
+        return run_aig_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
 
 
 resub: Final[Resub] = Resub()
@@ -504,7 +644,7 @@ class Orchestrate(CommandWrapper):
             zero_cost_rewrite=zero_cost_rewrite,
             zero_cost_refactor=zero_cost_refactor,
         )
-        return run_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
+        return run_aig_script(ntk, command, timeout=timeout, verbose=verbose, binary=binary)
 
 
 orchestrate: Final[Orchestrate] = Orchestrate()

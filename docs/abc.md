@@ -129,8 +129,9 @@ result = abc.run_script(aig, "&syn2", gia=True)
 print(f"{aig.num_gates} -> {result.num_gates} AND gates")
 ```
 
-The two stores can also be bridged inside a single script with `&get` and `&put`, but
-those do not carry I/O names across, whereas `gia=True` does.
+The two stores can also be bridged inside a single script with `&get` and `&put`. Plain
+`&get` drops I/O names; the bridge itself passes `&get -n` for LUT input, and `gia=True`
+carries names either way.
 
 ### The `gia` namespace
 
@@ -145,8 +146,9 @@ print(f"abc.gia.dc2: {abc.gia.dc2(aig).num_gates} gates")   # ABC's `&dc2`
 
 It holds {py:obj}`~aigverse.abc.gia.balance` (`&b`), {py:obj}`~aigverse.abc.gia.resub`,
 {py:obj}`~aigverse.abc.gia.dc2`, {py:obj}`~aigverse.abc.gia.syn2`,
-{py:obj}`~aigverse.abc.gia.syn3`, {py:obj}`~aigverse.abc.gia.syn4` and
-{py:obj}`~aigverse.abc.gia.fraig`, plus the high-effort searches below,
+{py:obj}`~aigverse.abc.gia.syn3`, {py:obj}`~aigverse.abc.gia.syn4`,
+{py:obj}`~aigverse.abc.gia.fraig` and the LUT mapper {py:obj}`~aigverse.abc.gia.if_` (`&if`),
+plus the high-effort searches below,
 {py:func}`~aigverse.abc.gia.cec`, {py:func}`~aigverse.abc.gia.stats`, and
 {py:func}`~aigverse.abc.gia.run_script` for anything not wrapped.
 
@@ -299,6 +301,39 @@ for before, after in zip(designs, optimized):
 A {py:class}`~aigverse.abc.Command` carries no store affinity, though: the `&`-space ones
 belong to {py:func}`~aigverse.abc.gia.run_many`, and handing them to the classic
 {py:func}`~aigverse.abc.run_many` fails with _there is no AIG_.
+
+## LUT mapping
+
+`abc.if_` and `abc.gia.if_` map a combinational AIG or k-LUT network to a `Klut`, or to a
+`NamedKlut` with input and output names and order preserved, leaving the source unchanged.
+A network with repeated output labels, or with neither inputs nor outputs, fails with
+`AbcExecutionError`.
+
+```{code-cell} ipython3
+mapped = abc.if_(aig, cut_size=6, cut_limit=8)
+remapped = abc.gia.if_(mapped, cut_size=4, area_oriented_mapping=True)
+assert equivalence_checking(aig, mapped)
+assert equivalence_checking(aig, remapped)
+print(f"{mapped.num_gates} 6-LUTs; {remapped.num_gates} 4-LUTs")
+
+results = abc.gia.run_many(
+    [aig, mapped], abc.gia.if_.cmd(cut_size=4), output_type="klut"
+)
+assert all(equivalence_checking(aig, result) for result in results)
+```
+
+Both wrappers take ABC's own options rather than those of
+{py:func}`~aigverse.algorithms.lut_mapping`; {py:class}`~aigverse.abc.If` lists their ranges
+and defaults. `abc.gia.if_` starts with `&st`, which clears any existing mapping and choices;
+to map over choices built earlier in a script, for example by `&synch2`, run a raw
+`&if -K 6` with `output_type="klut"` instead.
+
+Raw `run_script` and `run_many` calls accept `output_type="klut"` to read the result back
+as BLIF; the default stays `output_type="aig"`, also for LUT input. The classic store then
+needs a structurally hashed AIG, e.g. `abc.run_script(mapped, "strash")`, while GIA's
+`&write` returns a mapped graph's underlying AIG without its mapping.
+
+Results hold a dense truth table per LUT, so memory grows exponentially with `cut_size`.
 
 ## What ABC thinks of a network
 
@@ -476,7 +511,9 @@ The returned network has the same type as the input: an
 {py:class}`~aigverse.networks.Aig` yields an `Aig`, a
 {py:class}`~aigverse.networks.NamedAig` yields a `NamedAig` with its input and output
 names carried through ABC, and a {py:class}`~aigverse.networks.SequentialAig` yields a
-`SequentialAig` with its registers intact.
+`SequentialAig` with its registers intact. A {py:class}`~aigverse.networks.Klut` or
+`NamedKlut` input is accepted too, and `output_type="klut"` returns a `Klut`, or a
+`NamedKlut` for a named input.
 
 What the guards protect is the transfer, not the script. ABC reshaping a network without
 being asked — `&read` turning an undefined reset into an extra input and register — is
@@ -485,16 +522,15 @@ refused, while a command that reshapes it deliberately is carried out: `run_scri
 `SequentialAig` with none left, because that is what `comb` is for.
 
 :::{warning}
-The bridge transfers AIGs and nothing else, so technology mapping and $k$-LUT mapping are
-out of reach. A command such as `map` or `if -K 6` runs happily inside ABC, but the mapped
-netlist it leaves behind cannot be written as AIGER, and the call raises rather than
-quietly handing back something unmapped. Mapping support needs cell and $k$-LUT network
-types in `aigverse` first.
+Without `output_type="klut"`, a mapped netlist cannot be written as AIGER, so
+`run_script(aig, "if -K 6")` raises rather than quietly handing back something unmapped.
+Technology mapping to cells, as with `map`, is out of reach: `aigverse` has no cell
+network type.
 :::
 
-Each call starts an ABC process and transfers the network through temporary AIGER files,
-which costs roughly 20 ms of overhead per call — negligible next to a real script, but worth
-keeping in mind in a tight optimization loop. Independent calls belong in
+Each call starts an ABC process and transfers the network through temporary AIGER or BLIF
+files, which costs roughly 20 ms of overhead per call — negligible next to a real script,
+but worth keeping in mind in a tight optimization loop. Independent calls belong in
 [one batch](#running-many-networks-at-once) rather than a loop.
 
 ## When things go wrong
