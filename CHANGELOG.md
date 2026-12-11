@@ -16,8 +16,8 @@ releases may include breaking changes.
 
 ### Fixed
 
-- 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source
-  ([#641]) ([**@marcelwa**])
+- 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
+  keep the source network of a depth or fanout view alive ([#641]) ([**@marcelwa**])
 - 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
   typing backport ([#635]) ([**@marcelwa**])
 
