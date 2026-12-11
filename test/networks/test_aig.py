@@ -427,5 +427,36 @@ def test_aig_setstate_exceptions(state: tuple[Any, ...], message: str) -> None:
 )
 def test_aig_node_methods_raise_on_out_of_range_node(aig_with_single_and: tuple[Aig, AigSignal], method: str) -> None:
     aig, _ = aig_with_single_and
+    # 2**32 + 1 narrows to a valid node id if the full handle is not checked.
+    for node in (aig.size, 2**32 + 1):
+        with pytest.raises(IndexError):
+            getattr(aig, method)(node)
+
+
+@pytest.mark.parametrize(
+    ("method", "args"),
+    [
+        ("create_and", lambda bad, ok: (bad, ok)),
+        ("create_maj", lambda bad, ok: (ok, ok, bad)),
+        ("create_nary_and", lambda bad, ok: ([ok, bad],)),
+        ("create_po", lambda bad, _: (bad,)),
+        ("has_and", lambda bad, ok: (ok, bad)),
+    ],
+)
+def test_aig_signal_methods_raise_on_out_of_range_signal(
+    aig_with_single_and: tuple[Aig, AigSignal], method: str, args: Any
+) -> None:
+    aig, ok = aig_with_single_and
     with pytest.raises(IndexError):
-        getattr(aig, method)(aig.size)
+        getattr(aig, method)(*args(AigSignal(aig.size, False), ok))
+
+
+def test_aig_rejects_out_of_range_indices_and_clone_children(aig_with_single_and: tuple[Aig, AigSignal]) -> None:
+    aig, f = aig_with_single_and
+    with pytest.raises(IndexError):
+        aig.pi_at(aig.num_pis)
+    with pytest.raises(IndexError):
+        aig.po_at(aig.num_pos)
+    for source, children in ((aig.get_node(f), [f]), (aig.pi_at(0), [])):
+        with pytest.raises(ValueError, match="one child per fanin"):
+            aig.clone_node(aig, source, children)

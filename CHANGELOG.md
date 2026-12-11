@@ -16,6 +16,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Raise `IndexError` for out-of-range AIG nodes, signals, and interface indices instead of crashing or
+  returning another node's data ([#640]) ([**@marcelwa**])
 - 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
   typing backport ([#635]) ([**@marcelwa**])
 
@@ -301,6 +303,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
 [#609]: https://github.com/marcelwa/aigverse/pull/609
 [#601]: https://github.com/marcelwa/aigverse/pull/601
