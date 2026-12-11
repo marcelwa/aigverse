@@ -10,6 +10,11 @@ releases may include breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- ✨ Add combinational k-LUT networks with named, depth, and fanout views and BLIF import/export
+  ([#589]) ([**@marcelwa**])
+
 ### Changed
 
 - ⚡ Reduce temporary allocations when exporting an AIG with `to_networkx` ([#635]) ([**@marcelwa**])
@@ -305,6 +310,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 [#609]: https://github.com/marcelwa/aigverse/pull/609
 [#601]: https://github.com/marcelwa/aigverse/pull/601
 [#597]: https://github.com/marcelwa/aigverse/pull/597
+[#589]: https://github.com/marcelwa/aigverse/pull/589
 [#588]: https://github.com/marcelwa/aigverse/pull/588
 [#584]: https://github.com/marcelwa/aigverse/pull/584
 [#565]: https://github.com/marcelwa/aigverse/pull/565
