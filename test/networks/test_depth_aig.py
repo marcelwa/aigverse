@@ -81,7 +81,7 @@ def test_depth_aig_clone_and_copy_preserve_wrapper_type(depth_aig_single_and: tu
     assert aig.num_levels == 1
     assert aig.num_pos == 1
 
-    # Copies must not keep references into the source view.
+    # Copies and views must stay valid after the source is released.
     source = aig.clone()
     detached = (source.clone(), DepthAig(source))
     del source

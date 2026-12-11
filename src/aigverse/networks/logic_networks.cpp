@@ -717,7 +717,8 @@ Preserves only combinational structure and does not capture augmented view metad
     nb::class_<DepthNtk, Ntk>(m, fmt::format("Depth{}", network_name).c_str(),
                               R"pb(Extends a network with depth information.)pb")
         .def(nb::init<>(), R"pb(Creates an empty depth view.)pb")
-        .def(nb::init<const Ntk&>(), nb::arg("ntk"),
+        // The native constructor keeps node maps that point at ``ntk``.
+        .def(nb::init<const Ntk&>(), nb::arg("ntk"), nb::keep_alive<1, 2>(),
              R"pb(Creates a depth view sharing the network's storage. Use clone() for independence.)pb")
         .def("clone", &clone_view<Ntk, DepthNtk>, R"pb(Creates an independent copy.)pb")
         .def("__copy__", &clone_view<Ntk, DepthNtk>, R"pb(Returns an independent copy.)pb")
@@ -756,7 +757,8 @@ Preserves only combinational structure and does not capture augmented view metad
     nb::class_<FanoutNtk, Ntk>(m, fmt::format("Fanout{}", network_name).c_str(),
                                R"pb(Extends a network with fanout information.)pb")
         .def(nb::init<>(), R"pb(Creates an empty fanout view.)pb")
-        .def(nb::init<const Ntk&>(), nb::arg("ntk"),
+        // The native constructor keeps node maps that point at ``ntk``.
+        .def(nb::init<const Ntk&>(), nb::arg("ntk"), nb::keep_alive<1, 2>(),
              R"pb(Creates a fanout view sharing the network's storage. Use clone() for independence.)pb")
         .def("clone", &clone_view<Ntk, FanoutNtk>, R"pb(Creates an independent copy.)pb")
         .def("__copy__", &clone_view<Ntk, FanoutNtk>, R"pb(Returns an independent copy.)pb")
