@@ -1,14 +1,11 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 
-from aigverse.networks import SequentialAig
-
-if TYPE_CHECKING:
-    from aigverse.networks import AigSignal
+from aigverse.networks import AigSignal, SequentialAig
 
 
 def test_sequential_aig_initialization() -> None:
@@ -386,3 +383,25 @@ def test_sequential_aig_out_of_range_node_raises(
         saig.ci_index(out_of_range_node)
     with pytest.raises(IndexError):
         saig.ro_index(out_of_range_node)
+    for accessor, count in (("ci_at", saig.num_cis), ("co_at", saig.num_cos), ("register_at", saig.num_registers)):
+        with pytest.raises(IndexError):
+            getattr(saig, accessor)(count)
+    with pytest.raises(IndexError):
+        saig.create_ri(AigSignal(saig.size, False))
+
+
+def test_sequential_aig_register_accessors_during_construction() -> None:
+    ro_first = SequentialAig()
+    ro = ro_first.create_ro()
+    assert ro_first.ro_at(0) == ro_first.get_node(ro)
+    ro_first.set_register(0, ro_first.register_at(0))
+    with pytest.raises(IndexError):
+        ro_first.set_register(1, ro_first.register_at(0))
+    with pytest.raises(IndexError):
+        ro_first.ri_at(0)
+
+    ri_first = SequentialAig()
+    ri_first.create_ri(ri_first.get_constant(False))
+    assert ri_first.ri_at(0) == ri_first.get_constant(False)
+    with pytest.raises(IndexError):
+        ri_first.ro_at(0)
