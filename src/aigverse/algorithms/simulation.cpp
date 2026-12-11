@@ -91,7 +91,6 @@ Raises:
 
                 std::unordered_map<mockturtle::node<Ntk>, kitty::dynamic_truth_table> node_to_tt{};
 
-                // convert vector implementation to unordered_map
                 ntk.foreach_node([&n_map, &node_to_tt](const auto& n)
                                  { node_to_tt.emplace(n, std::move(n_map.at(n))); });
                 return node_to_tt;

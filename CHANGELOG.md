@@ -16,8 +16,56 @@ releases may include breaking changes.
   and cross-representation equivalence checking ([#590]) ([**@marcelwa**])
 - ✨ Add combinational k-LUT networks with named, depth, and fanout views and BLIF import/export
   ([#589]) ([**@marcelwa**])
+
+### Changed
+
+- ⚡ Reduce temporary allocations when exporting an AIG with `to_networkx` ([#635]) ([**@marcelwa**])
+
+### Fixed
+
+- 🐛 Reject truth-table simulation of networks with 32 or more primary inputs with a `ValueError` ([#590])
+  ([**@marcelwa**])
+- 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
+  typing backport ([#635]) ([**@marcelwa**])
+
+## [0.1.8] - 2026-11-24
+
+See the [upgrade guide](UPGRADING.md#018) for migration instructions.
+
+### Added
+
+- 📝 Link the ASPDAC paper and provide its BibTeX citation ([#609]) ([**@marcelwa**])
 - ✨ Support Python 3.15, including free-threaded wheels and concurrent read-only network operations ([#439])
   ([**@marcelwa**])
+
+### Changed
+
+- ⚡ Avoid copying truth tables when returning results from `simulate_nodes` ([#601])
+  ([**@marcelwa**])
+- 💥 Require Python 3.11 or newer and raise the ordinary Stable ABI wheel floor to Python 3.11 ([#439])
+  ([**@marcelwa**])
+- 💥 Update `abc.gia.resub` to ABC's current switches and remove `max_support` and `max_divisors`
+  ([#584]) ([**@marcelwa**])
+
+### Fixed
+
+- 🐛 Keep ABC GIA output compatible with the native AIGER reader and reject Verilog files without a `top` module ([#597])
+  ([**@marcelwa**])
+- 🔒 Require a fixed Pillow release in contributor environments ([#588]) ([**@marcelwa**])
+- 🐛 Use a NumPy version with Python 3.15 wheels when resolving minimum dependencies ([#439])
+  ([**@marcelwa**])
+
+## [0.1.7] - 2026-10-21
+
+### Fixed
+
+- 🔒 Require patched uv tooling and document CA trust updates needed to protect
+  downloads from the eMudhra compromise ([#565]) ([**@marcelwa**])
+
+## [0.1.6] - 2026-10-13
+
+### Added
+
 - 👷 Add Python and C++ coverage reports with separate Codecov checks and a local
   `coverage` nox session ([#554]) ([**@marcelwa**])
 - ✨ Expose each ABC command wrapper's switch translation as `.cmd(...)`, which builds
@@ -34,15 +82,10 @@ releases may include breaking changes.
 
 ### Changed
 
-- 💥 Require Python 3.11 or newer and raise the ordinary Stable ABI wheel floor to Python 3.11 ([#439])
-  ([**@marcelwa**])
-- 💥 Update `abc.gia.resub` to ABC's current switches and remove `max_support` and `max_divisors`
-  ([#584]) ([**@marcelwa**])
 - 🔧 Drop the global `CMAKE_POSITION_INDEPENDENT_CODE` override; mockturtle now builds its
   own archives as position-independent code ([#501]) ([**@marcelwa**])
 - 👷 Run native Linux CI and Read the Docs on Ubuntu 26.04 with the runner's default
   compiler ([#513]) ([**@marcelwa**])
-
 - 🔧 Stop the extensions from re-exporting the internals of the static libraries they
   embed ([#490]) ([**@marcelwa**])
 - ⚡️ Run `examples/abc_recipe_study.py`'s sweep as one batch per recipe instead of one
@@ -57,15 +100,6 @@ releases may include breaking changes.
 
 ### Fixed
 
-- 🐛 Reject truth-table simulation of networks with 32 or more primary inputs with a `ValueError` ([#590])
-  ([**@marcelwa**])
-- 🐛 Keep ABC GIA output compatible with the native AIGER reader and reject Verilog files without a `top` module ([#597])
-  ([**@marcelwa**])
-- 🔒 Require a fixed Pillow release in contributor environments ([#588]) ([**@marcelwa**])
-- 🐛 Use a NumPy version with Python 3.15 wheels when resolving minimum dependencies ([#439])
-  ([**@marcelwa**])
-- 🔒 Require patched uv tooling and document CA trust updates needed to protect
-  downloads from the eMudhra compromise ([#565]) ([**@marcelwa**])
 - 🐛 Allow equivalence checking of empty and constant AIGs in Debug builds
   ([#554]) ([**@marcelwa**])
 - 🐛 Avoid MinGW GCC link-time optimization crashes when building the Python
@@ -263,7 +297,10 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- Version links -->
 
-[unreleased]: https://github.com/marcelwa/aigverse/compare/v0.1.5...HEAD
+[unreleased]: https://github.com/marcelwa/aigverse/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/marcelwa/aigverse/releases/tag/v0.1.8
+[0.1.7]: https://github.com/marcelwa/aigverse/releases/tag/v0.1.7
+[0.1.6]: https://github.com/marcelwa/aigverse/releases/tag/v0.1.6
 [0.1.5]: https://github.com/marcelwa/aigverse/releases/tag/v0.1.5
 [0.1.4]: https://github.com/marcelwa/aigverse/releases/tag/v0.1.4
 [0.1.3]: https://github.com/marcelwa/aigverse/releases/tag/v0.1.3
@@ -273,6 +310,9 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#635]: https://github.com/marcelwa/aigverse/pull/635
+[#609]: https://github.com/marcelwa/aigverse/pull/609
+[#601]: https://github.com/marcelwa/aigverse/pull/601
 [#597]: https://github.com/marcelwa/aigverse/pull/597
 [#590]: https://github.com/marcelwa/aigverse/pull/590
 [#589]: https://github.com/marcelwa/aigverse/pull/589

@@ -29,7 +29,7 @@ def test_mapping_removes_non_prefix_support(algorithm: Algorithm, *, compute_tru
 
     assert all(mapped.node_function(n).num_vars() == mapped.fanin_size(n) for n in mapped.gates())
     assert simulate(mapped) == simulate(ntk)
-    assert equivalence_checking(ntk, mapped)
+    assert equivalence_checking(ntk, mapped) is True
 
 
 @pytest.mark.parametrize("algorithm", ALGORITHMS)
@@ -192,7 +192,7 @@ def test_mapping_relaxed_delay_boundary(relax_required: int, *, accepted: bool) 
     ntk.create_po(signal)
 
     if accepted:
-        assert equivalence_checking(ntk, lut_mapping(ntk, cut_size=2, relax_required=relax_required))
+        assert equivalence_checking(ntk, lut_mapping(ntk, cut_size=2, relax_required=relax_required)) is True
     else:
         with pytest.raises(ValueError, match="relax_required"):
             lut_mapping(ntk, cut_size=2, relax_required=relax_required)

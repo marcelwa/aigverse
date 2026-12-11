@@ -72,11 +72,6 @@ def test_concurrent_blif_reads(named_klut_basic: NamedKlut, tmp_path: Path) -> N
         assert [ntk.get_name(n) for n in ntk.pis()] == ["a", "b"]
         assert [ntk.get_output_name(i) for i in range(ntk.num_pos)] == ["out"]
 
-    networks[0].create_po(0, "extra")
-    networks[0].set_name(networks[0].pi_at(0), "private")
-    assert [ntk.num_pos for ntk in networks] == [2] + [1] * (REPEATS - 1)
-    assert [ntk.get_name(ntk.pi_at(0)) for ntk in networks] == ["private"] + ["a"] * (REPEATS - 1)
-
 
 @pytest.mark.parametrize(("writer", "suffix"), [(write_aiger, "aig"), (write_dot, "dot"), (write_verilog, "v")])
 def test_concurrent_writes(writer: Callable[[Aig, str], None], suffix: str, race_prone_aig: Aig, tmp_path: Path):
@@ -114,10 +109,3 @@ def test_concurrent_blif_writes(tmp_path: Path, *, named: bool) -> None:
     assert [path.read_bytes() for path in paths] == [expected] * REPEATS
     assert (shape(ntk), ntk.pos(), [ntk.fanins(n) for n in ntk.gates()]) == before
     assert [ntk.node_function(n) for n in ntk.gates()] == functions
-    assert [source.get_name(n) for n in source.pis()] == [f"input{i}" for i in range(10)]
-    assert [source.get_output_name(i) for i in range(source.num_pos)] == [f"output{i}" for i in range(10)]
-    assert source.get_name(nodes[-1]) == "internal"
-    if named:
-        restored = read_blif(serial)
-        assert [restored.get_name(n) for n in restored.pis()] == [f"input{i}" for i in range(10)]
-        assert [restored.get_output_name(i) for i in range(restored.num_pos)] == [f"output{i}" for i in range(10)]

@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 def test_mux_selects_then_or_else_word(mux1_reference: Aig) -> None:
     generated = multiplexer(1)
 
-    assert equivalence_checking(mux1_reference, generated)
+    assert equivalence_checking(mux1_reference, generated) is True
 
 
 def test_binary_decoder_two_selects() -> None:
@@ -36,7 +36,7 @@ def test_binary_decoder_two_selects() -> None:
 def test_binary_decoder_one_select_matches_not_and_identity(decoder1_reference: Aig) -> None:
     generated = binary_decoder(1)
 
-    assert equivalence_checking(decoder1_reference, generated)
+    assert equivalence_checking(decoder1_reference, generated) is True
 
 
 @pytest.mark.parametrize("bitwidth", [0])

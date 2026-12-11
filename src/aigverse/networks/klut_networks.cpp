@@ -1,16 +1,20 @@
 #include "aigverse/types.hpp"
 
 #include <fmt/format.h>
+#include <kitty/constructors.hpp>
+#include <mockturtle/views/depth_view.hpp>
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/string.h>      // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/unique_ptr.h>  // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/vector.h>      // NOLINT(misc-include-cleaner)
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <numeric>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace aigverse
@@ -50,6 +54,41 @@ uint64_t create_node(klut& ntk, const std::vector<uint64_t>& children, const tru
     return ntk.create_node(children, function);
 }
 
+template <typename... Signals>
+auto checked(uint64_t (klut::*create)(Signals...))
+{
+    return [create](klut& ntk, Signals... signals)
+    {
+        (check_index(signals, ntk.size()), ...);
+        return (ntk.*create)(signals...);
+    };
+}
+
+template <typename Result>
+auto checked(Result (klut::*query)(const uint64_t&) const)
+{
+    return [query](const klut& ntk, const uint64_t n)
+    {
+        check_index(n, ntk.size());
+        return (ntk.*query)(n);
+    };
+}
+
+uint64_t checked_handle(const klut& ntk, const uint64_t n)
+{
+    check_index(n, ntk.size());
+    return n;
+}
+
+auto comparison_gate(const char* binary)
+{
+    // The native comparators at the pinned revision reverse the ordered truth-table variables.
+    truth_table function(2);
+    kitty::create_from_binary_string(function, binary);
+    return [function = std::move(function)](klut& ntk, const uint64_t a, const uint64_t b)
+    { return create_node(ntk, {a, b}, function); };
+}
+
 std::vector<uint64_t> nodes(const klut& ntk)
 {
     std::vector<uint64_t> result(ntk.size());
@@ -57,35 +96,79 @@ std::vector<uint64_t> nodes(const klut& ntk)
     return result;
 }
 
+class depth_klut final : public mockturtle::depth_view<klut>
+{
+  public:
+    depth_klut() = default;
+
+    explicit depth_klut(const klut& ntk) : depth_view(ntk)
+    {
+        initialize_levels();
+    }
+
+    depth_klut(const depth_klut&)            = delete;
+    depth_klut(depth_klut&&)                 = delete;
+    depth_klut& operator=(const depth_klut&) = delete;
+    depth_klut& operator=(depth_klut&&)      = delete;
+    ~depth_klut()                            = default;
+
+    void initialize_levels()
+    {
+        resize_levels();
+        // Fanins precede their gates in an append-only k-LUT network.
+        foreach_node(
+            [&](const auto n)
+            {
+                if (fanin_size(n) != 0 && depth_view::level(n) == 0)
+                {
+                    set_level(n, compute_level(n));
+                }
+            });
+        refresh_depth();
+    }
+
+    [[nodiscard]] uint32_t structural_level(const uint64_t n) const
+    {
+        // Adding a PI does not resize the native level map.
+        return fanin_size(n) == 0 ? 0 : depth_view::level(n);
+    }
+
+    void refresh_depth()
+    {
+        // All aliases append to the same output list. Each view consumes its own unseen suffix.
+        for (; processed_outputs < num_pos(); ++processed_outputs)
+        {
+            set_depth(std::max(depth(), structural_level(po_at(processed_outputs))));
+        }
+    }
+
+    [[nodiscard]] bool on_critical_path(const uint64_t n) const
+    {
+        // Native critical-path recomputation clears levels outside the output cones, so each query builds a private
+        // depth_view: O(n) per call, O(n^2) across all nodes. Cache it, invalidated in refresh_depth and on_add, if
+        // that ceiling matters.
+#ifdef NB_FREE_THREADED
+        const auto network = klut::clone();
+#else
+        const auto& network = static_cast<const klut&>(*this);
+#endif
+        const depth_view output_view(network);
+        return output_view.is_on_critical_path(n);
+    }
+
+  private:
+    uint32_t processed_outputs{};
+};
+
 template <typename View>
 std::unique_ptr<View> clone_view(const View& ntk)
 {
     // Default construction keeps node_map's network pointer on the final, heap-owned view.
     auto result      = std::make_unique<View>();
     result->_storage = ntk.klut::clone()._storage;
-    if constexpr (std::is_same_v<View, named_klut>)
+    if constexpr (std::is_same_v<View, depth_klut>)
     {
-        result->set_network_name(ntk.get_network_name());
-        ntk.foreach_node(
-            [&](const auto n)
-            {
-                if (ntk.has_name(n))
-                {
-                    result->set_name(n, ntk.get_name(n));
-                }
-            });
-        ntk.foreach_po(
-            [&](const auto, const auto index)
-            {
-                if (ntk.has_output_name(index))
-                {
-                    result->set_output_name(index, ntk.get_output_name(index));
-                }
-            });
-    }
-    else if constexpr (std::is_same_v<View, depth_klut>)
-    {
-        result->update_levels();
+        result->initialize_levels();
     }
     else
     {
@@ -94,20 +177,31 @@ std::unique_ptr<View> clone_view(const View& ntk)
     return result;
 }
 
+template <>
+std::unique_ptr<named_klut> clone_view(const named_klut& ntk)
+{
+    auto result                 = std::make_unique<named_klut>(ntk);
+    static_cast<klut&>(*result) = ntk.klut::clone();
+    return result;
+}
+
 template <typename View>
 auto bind_view(nb::module_& m, const char* name, const char* doc)
 {
-    auto view = nb::class_<View, klut>(m, name, doc);
+    auto        view  = nb::class_<View, klut>(m, name, doc).def(nb::init<>(), R"pb(Creates an empty view.)pb");
+    const auto* share = R"pb(Creates a view sharing the network's storage. Use clone() for independence.)pb";
     // Native depth/fanout copies share node_map storage; base construction rebuilds private metadata.
     if constexpr (std::is_same_v<View, named_klut>)
     {
-        view.def(nb::init<const View&>(), nb::arg("ntk"), nb::keep_alive<1, 2>(),
-                 R"pb(Copies names while sharing network storage. Use clone() for independence.)pb");
+        view.def(nb::init<const View&>(), nb::arg("ntk"),
+                 R"pb(Copies names while sharing network storage. Use clone() for independence.)pb")
+            .def(nb::init<const klut&>(), nb::arg("ntk"), share);
     }
-    return view.def(nb::init<>(), R"pb(Creates an empty view.)pb")
-        .def(nb::init<const klut&>(), nb::arg("ntk"), nb::keep_alive<1, 2>(),
-             R"pb(Creates a view sharing the network's storage. Use clone() for independence.)pb")
-        .def("clone", &clone_view<View>, R"pb(Creates an independent network and rebuilds view metadata.)pb")
+    else
+    {
+        view.def(nb::init<const klut&>(), nb::arg("ntk"), nb::keep_alive<1, 2>(), share);
+    }
+    return view.def("clone", &clone_view<View>, R"pb(Creates an independent network and rebuilds view metadata.)pb")
         .def("__copy__", &clone_view<View>, R"pb(Returns an independent copy of the view.)pb")
         .def(
             "__deepcopy__", [](const View& ntk, const nb::dict&) { return clone_view(ntk); }, nb::arg("memo"),
@@ -160,40 +254,13 @@ Returns:
 
 Raises:
     ValueError: If the fanin count exceeds 32 or differs from the truth-table dimension.
-    IndexError: If a fanin does not exist.)pb")
+    IndexError: If a fanin in the unsigned 64-bit range does not exist.
+    TypeError: If a fanin cannot be converted to an unsigned 64-bit integer.)pb")
             // Signal conversion preserves the handle; inversion requires a LUT instead of a phase bit.
-            .def(
-                "get_node",
-                [](const klut& ntk, const uint64_t s)
-                {
-                    check_index(s, ntk.size());
-                    return s;
-                },
-                nb::arg("s"), R"pb(Returns the node referenced by a signal.)pb")
-            .def(
-                "make_signal",
-                [](const klut& ntk, const uint64_t n)
-                {
-                    check_index(n, ntk.size());
-                    return n;
-                },
-                nb::arg("n"), R"pb(Returns the signal for a node.)pb")
-            .def(
-                "node_to_index",
-                [](const klut& ntk, const uint64_t n)
-                {
-                    check_index(n, ntk.size());
-                    return n;
-                },
-                nb::arg("n"), R"pb(Returns the integer index of a node.)pb")
-            .def(
-                "index_to_node",
-                [](const klut& ntk, const uint64_t index)
-                {
-                    check_index(index, ntk.size());
-                    return index;
-                },
-                nb::arg("index"), R"pb(Returns the node for an existing index.)pb")
+            .def("get_node", &checked_handle, nb::arg("s"), R"pb(Returns the node referenced by a signal.)pb")
+            .def("make_signal", &checked_handle, nb::arg("n"), R"pb(Returns the signal for a node.)pb")
+            .def("node_to_index", &checked_handle, nb::arg("n"), R"pb(Returns the integer index of a node.)pb")
+            .def("index_to_node", &checked_handle, nb::arg("index"), R"pb(Returns the node for an existing index.)pb")
             .def(
                 "is_complemented",
                 [](const klut& ntk, const uint64_t s)
@@ -239,7 +306,15 @@ Raises:
                 {
                     std::vector<uint64_t> result;
                     result.reserve(ntk.num_gates());
-                    ntk.foreach_gate([&](const auto n) { result.push_back(n); });
+                    // A zero-fanin LUT is a constant. Checking fanin size avoids a PI list scan per node.
+                    ntk.foreach_node(
+                        [&](const auto n)
+                        {
+                            if (ntk.fanin_size(n) != 0)
+                            {
+                                result.push_back(n);
+                            }
+                        });
                     return result;
                 },
                 R"pb(Returns all LUT nodes in creation order.)pb")
@@ -275,21 +350,15 @@ Raises:
                 },
                 nb::arg("n"), R"pb(Returns the ordered fanin signals of a node.)pb")
             // Return by value so Python cannot mutate the shared truth-table cache.
-            .def(
-                "node_function",
-                [](const klut& ntk, const uint64_t n)
-                {
-                    check_index(n, ntk.size());
-                    return ntk.node_function(n);
-                },
-                nb::arg("n"), R"pb(Returns an independent copy of the node's local truth table.)pb")
+            .def("node_function", checked(&klut::node_function), nb::arg("n"),
+                 R"pb(Returns an independent copy of the node's local truth table.)pb")
             .def("__len__", &klut::size, R"pb(Returns the number of nodes.)pb")
             .def(
-                "__bool__", [](const klut& ntk) { return ntk.size() > 2 || ntk.num_pos() > 0; },
-                R"pb(Returns whether the network has inputs, gates, or outputs.)pb")
+                "__bool__", [](const klut& ntk) { return ntk.size() > 2; },
+                R"pb(Returns ``True`` for non-trivial networks.)pb")
             .def(
                 "__iter__",
-                [](const klut& ntk) { return nb::module_::import_("builtins").attr("iter")(nb::cast(nodes(ntk))); },
+                [](const klut& ntk) { return nb::iter(nb::module_::import_("builtins").attr("range")(ntk.size())); },
                 R"pb(Iterates over all nodes.)pb", nb::sig("def __iter__(self) -> Iterator[int]"))
             .def(
                 "__contains__",
@@ -309,106 +378,28 @@ Raises:
                 R"pb(Returns a developer-friendly network summary.)pb");
 
     // Native gate constructors assume existing operands; validate before invoking them.
-    network.def(
-        "create_buf",
-        [](klut& ntk, const uint64_t a)
-        {
-            check_index(a, ntk.size());
-            return ntk.create_buf(a);
-        },
-        nb::arg("a"), R"pb(Creates a BUF function from existing signals.)pb");
-    network.def(
-        "create_not",
-        [](klut& ntk, const uint64_t a)
-        {
-            check_index(a, ntk.size());
-            return ntk.create_not(a);
-        },
-        nb::arg("a"), R"pb(Creates a NOT function from existing signals.)pb");
-    network.def(
-        "create_and",
-        [](klut& ntk, const uint64_t a, const uint64_t b)
-        {
-            check_index(a, ntk.size());
-            check_index(b, ntk.size());
-            return ntk.create_and(a, b);
-        },
-        nb::arg("a"), nb::arg("b"), R"pb(Creates an AND function from existing signals.)pb");
-    network.def(
-        "create_nand",
-        [](klut& ntk, const uint64_t a, const uint64_t b)
-        {
-            check_index(a, ntk.size());
-            check_index(b, ntk.size());
-            return ntk.create_nand(a, b);
-        },
-        nb::arg("a"), nb::arg("b"), R"pb(Creates a NAND function from existing signals.)pb");
-    network.def(
-        "create_or",
-        [](klut& ntk, const uint64_t a, const uint64_t b)
-        {
-            check_index(a, ntk.size());
-            check_index(b, ntk.size());
-            return ntk.create_or(a, b);
-        },
-        nb::arg("a"), nb::arg("b"), R"pb(Creates an OR function from existing signals.)pb");
-    network.def(
-        "create_xor",
-        [](klut& ntk, const uint64_t a, const uint64_t b)
-        {
-            check_index(a, ntk.size());
-            check_index(b, ntk.size());
-            return ntk.create_xor(a, b);
-        },
-        nb::arg("a"), nb::arg("b"), R"pb(Creates an XOR function from existing signals.)pb");
-    network.def(
-        "create_lt",
-        [](klut& ntk, const uint64_t a, const uint64_t b)
-        {
-            check_index(a, ntk.size());
-            check_index(b, ntk.size());
-            return ntk.create_lt(a, b);
-        },
-        nb::arg("a"), nb::arg("b"), R"pb(Creates an LT function from existing signals.)pb");
-    network.def(
-        "create_le",
-        [](klut& ntk, const uint64_t a, const uint64_t b)
-        {
-            check_index(a, ntk.size());
-            check_index(b, ntk.size());
-            return ntk.create_le(a, b);
-        },
-        nb::arg("a"), nb::arg("b"), R"pb(Creates an LE function from existing signals.)pb");
-    network.def(
-        "create_maj",
-        [](klut& ntk, const uint64_t a, const uint64_t b, const uint64_t c)
-        {
-            check_index(a, ntk.size());
-            check_index(b, ntk.size());
-            check_index(c, ntk.size());
-            return ntk.create_maj(a, b, c);
-        },
-        nb::arg("a"), nb::arg("b"), nb::arg("c"), R"pb(Creates a MAJ function from existing signals.)pb");
-    network.def(
-        "create_ite",
-        [](klut& ntk, const uint64_t cond, const uint64_t f_then, const uint64_t f_else)
-        {
-            check_index(cond, ntk.size());
-            check_index(f_then, ntk.size());
-            check_index(f_else, ntk.size());
-            return ntk.create_ite(cond, f_then, f_else);
-        },
-        nb::arg("cond"), nb::arg("f_then"), nb::arg("f_else"), R"pb(Creates an ITE function from existing signals.)pb");
-    network.def(
-        "create_xor3",
-        [](klut& ntk, const uint64_t a, const uint64_t b, const uint64_t c)
-        {
-            check_index(a, ntk.size());
-            check_index(b, ntk.size());
-            check_index(c, ntk.size());
-            return ntk.create_xor3(a, b, c);
-        },
-        nb::arg("a"), nb::arg("b"), nb::arg("c"), R"pb(Creates an XOR3 function from existing signals.)pb");
+    network.def("create_buf", checked(&klut::create_buf), nb::arg("a"),
+                R"pb(Creates a buffer. Returns ``a`` unchanged.)pb");
+    network.def("create_not", checked(&klut::create_not), nb::arg("a"),
+                R"pb(Creates a NOT function from existing signals.)pb");
+    network.def("create_and", checked(&klut::create_and), nb::arg("a"), nb::arg("b"),
+                R"pb(Creates an AND function from existing signals.)pb");
+    network.def("create_nand", checked(&klut::create_nand), nb::arg("a"), nb::arg("b"),
+                R"pb(Creates a NAND function from existing signals.)pb");
+    network.def("create_or", checked(&klut::create_or), nb::arg("a"), nb::arg("b"),
+                R"pb(Creates an OR function from existing signals.)pb");
+    network.def("create_xor", checked(&klut::create_xor), nb::arg("a"), nb::arg("b"),
+                R"pb(Creates an XOR function from existing signals.)pb");
+    network.def("create_lt", comparison_gate("0100"), nb::arg("a"), nb::arg("b"),
+                R"pb(Creates a LUT computing a < b.)pb");
+    network.def("create_le", comparison_gate("1101"), nb::arg("a"), nb::arg("b"),
+                R"pb(Creates a LUT computing a <= b.)pb");
+    network.def("create_maj", checked(&klut::create_maj), nb::arg("a"), nb::arg("b"), nb::arg("c"),
+                R"pb(Creates a MAJ function from existing signals.)pb");
+    network.def("create_ite", checked(&klut::create_ite), nb::arg("cond"), nb::arg("f_then"), nb::arg("f_else"),
+                R"pb(Creates an ITE function from existing signals.)pb");
+    network.def("create_xor3", checked(&klut::create_xor3), nb::arg("a"), nb::arg("b"), nb::arg("c"),
+                R"pb(Creates an XOR3 function from existing signals.)pb");
     // N-ary builders form binary trees, so their argument lists need no single-LUT fanin limit.
     network.def(
         "create_nary_and",
@@ -434,36 +425,17 @@ Raises:
             return ntk.create_nary_xor(fs);
         },
         nb::arg("fs"), R"pb(Creates an n-ary XOR as a tree of binary LUTs.)pb");
-    network.def(
-        "fanin_size",
-        [](const klut& ntk, const uint64_t n)
-        {
-            check_index(n, ntk.size());
-            return ntk.fanin_size(n);
-        },
-        nb::arg("n"), R"pb(Returns the number of fanins.)pb");
-    network.def(
-        "fanout_size",
-        [](const klut& ntk, const uint64_t n)
-        {
-            check_index(n, ntk.size());
-            return ntk.fanout_size(n);
-        },
-        nb::arg("n"), R"pb(Returns the reference count, including primary outputs.)pb");
-    network.def(
-        "is_constant",
-        [](const klut& ntk, const uint64_t n)
-        {
-            check_index(n, ntk.size());
-            return ntk.is_constant(n);
-        },
-        nb::arg("n"), R"pb(Returns whether the node is a Boolean constant.)pb");
+    network.def("fanin_size", checked(&klut::fanin_size), nb::arg("n"), R"pb(Returns the number of fanins.)pb");
+    network.def("fanout_size", checked(&klut::fanout_size), nb::arg("n"),
+                R"pb(Returns the reference count, including primary outputs.)pb");
+    network.def("is_constant", checked(&klut::is_constant), nb::arg("n"),
+                R"pb(Returns whether the node is a Boolean constant.)pb");
     network.def(
         "is_pi",
         [](const klut& ntk, const uint64_t n)
         {
             check_index(n, ntk.size());
-            return ntk.is_pi(n);
+            return !ntk.is_constant(n) && ntk.fanin_size(n) == 0;
         },
         nb::arg("n"), R"pb(Returns whether the node is a primary input.)pb");
     network.def(
@@ -471,7 +443,7 @@ Raises:
         [](const klut& ntk, const uint64_t n)
         {
             check_index(n, ntk.size());
-            return ntk.is_function(n);
+            return ntk.fanin_size(n) != 0;
         },
         nb::arg("n"), R"pb(Returns whether the node is a LUT gate.)pb");
     network.def(
@@ -487,7 +459,6 @@ Raises:
         },
         nb::arg("n"), R"pb(Returns the Boolean value of a constant node.)pb");
 
-    // Output names use interface positions, allowing duplicated drivers to retain distinct names.
     auto named = bind_view<named_klut>(m, "NamedKlut", R"pb(A k-LUT network view with signal and interface names.)pb");
     named
         .def("create_pi", &named_klut::create_pi, nb::arg("name") = "",
@@ -551,10 +522,7 @@ Raises:
             },
             nb::arg("index"), R"pb(Returns a primary output's name.)pb");
 
-    auto depth = bind_view<depth_klut>(m, "DepthKlut", R"pb(A k-LUT network view with unit-cost LUT levels.
-
-Very deep chains can overflow the native stack and terminate the process.
-The limit depends on the platform and thread stack.)pb");
+    auto depth = bind_view<depth_klut>(m, "DepthKlut", R"pb(A k-LUT network view with unit-cost LUT levels.)pb");
     depth
         .def_prop_ro("num_levels", &depth_klut::depth,
                      R"pb(Current depth in LUT levels; update_levels() refreshes shared changes.)pb")
@@ -563,31 +531,28 @@ The limit depends on the platform and thread stack.)pb");
             [](const depth_klut& ntk, const uint64_t n)
             {
                 check_index(n, ntk.size());
-                return ntk.fanin_size(n) == 0 ? 0 : ntk.level(n);
+                return ntk.structural_level(n);
             },
             nb::arg("n"), R"pb(Returns the level of a node.)pb")
         .def(
             "is_on_critical_path",
-            [](depth_klut& ntk, const uint64_t n)
+            [](const depth_klut& ntk, const uint64_t n)
             {
                 check_index(n, ntk.size());
-                ntk.update_levels();
-                return ntk.is_on_critical_path(n);
+                return ntk.on_critical_path(n);
             },
-            nb::arg("n"), R"pb(Recomputes levels and returns whether a node lies on a critical path.)pb")
-        .def("update_levels", &depth_klut::update_levels,
-             R"pb(Recomputes levels and critical paths from current outputs.)pb")
+            nb::arg("n"), R"pb(Recomputes critical paths and returns whether a node lies on one.)pb")
+        .def("update_levels", &depth_klut::refresh_depth, R"pb(Refreshes the network depth from current outputs.)pb")
         .def(
             "create_po",
             [](depth_klut& ntk, const uint64_t f)
             {
                 check_index(f, ntk.size());
-                // Recompute all levels because a new output can expose previously dangling logic.
                 const auto index = ntk.klut::create_po(f);
-                ntk.update_levels();
+                ntk.refresh_depth();
                 return index;
             },
-            nb::arg("f"), R"pb(Creates an output and recomputes levels from all current outputs.)pb");
+            nb::arg("f"), R"pb(Creates an output and refreshes the network depth.)pb");
 
     // Native reference counts include outputs; the fanout view lists gates only.
     auto fanout = bind_view<fanouts_klut>(m, "FanoutKlut", R"pb(A k-LUT network view with gate fanout lists.)pb");
@@ -598,24 +563,12 @@ The limit depends on the platform and thread stack.)pb");
             {
                 check_index(n, ntk.size());
                 std::vector<uint64_t> result;
-                auto                  count = ntk.fanout_size(n);
-                // Native PI creation does not resize fanout metadata until a gate uses the PI.
-                if (count <= ntk.num_pos())
+                const auto            non_inputs = ntk.size() - ntk.num_pis();
+                // Subtracting all non-inputs gives a PI's index only when no gate follows it.
+                if (n >= non_inputs && ntk.pi_at(static_cast<uint32_t>(n - non_inputs)) == n)
                 {
-                    ntk.foreach_po(
-                        [&](const auto f)
-                        {
-                            if (f == n)
-                            {
-                                --count;
-                            }
-                        });
-                    if (count == 0)
-                    {
-                        return result;
-                    }
+                    return result;
                 }
-                result.reserve(count);
                 // Gates are append-only, so repeated fanins produce consecutive duplicate fanouts.
                 ntk.foreach_fanout(n,
                                    [&](const auto f)

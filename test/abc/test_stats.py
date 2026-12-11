@@ -133,7 +133,7 @@ def test_stats_track_an_optimization() -> None:
 
     assert after.num_gates <= before.num_gates
     assert after.num_gates == optimized.num_gates
-    assert equivalence_checking(aig, optimized)
+    assert equivalence_checking(aig, optimized) is True
 
 
 @pytest.mark.parametrize(

@@ -593,7 +593,7 @@ Returns:
 
                 try
                 {
-                    const aigverse::aig_index_list il{nb::cast<std::vector<uint32_t>>(tuple_state[0])};
+                    const aigverse::aig_index_list il{nb::cast<std::vector<uint32_t>>(*tuple_state.begin())};
 
                     Ntk restored{};
                     mockturtle::decode(restored, il);
