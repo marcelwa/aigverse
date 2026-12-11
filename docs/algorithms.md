@@ -23,9 +23,9 @@ effectively generating truth tables for the network's outputs and internal nodes
 
 ### Functional Simulation
 
-For simulating AIGs with truth tables, the {py:func}`~aigverse.algorithms.simulate` and
-{py:func}`~aigverse.algorithms.simulate_nodes` functions allow you to obtain truth tables for outputs and internal nodes of an
-AIG.
+For simulating AIGs and k-LUT networks with truth tables, the {py:func}`~aigverse.algorithms.simulate` and
+{py:func}`~aigverse.algorithms.simulate_nodes` functions allow you to obtain truth tables for outputs and internal nodes of a
+network. Full simulation needs space exponential in the primary-input count and rejects 32 or more inputs.
 
 ```{code-cell} ipython3
 from aigverse.networks import Aig
@@ -293,6 +293,49 @@ When choosing this route, users are responsible to call {py:func}`~aigverse.algo
 structurally valid AIG.
 :::
 
+## LUT Mapping and Conversion
+
+{py:func}`~aigverse.algorithms.lut_mapping` maps a combinational AIG to a fresh
+{py:class}`~aigverse.networks.Klut`. A `NamedAig` produces a `NamedKlut` with its network name, primary-input
+names, output names, and interface order preserved. The original network is unchanged; depth and fanout AIG
+views are accepted, while `SequentialAig` is rejected.
+
+```{code-cell} ipython3
+from aigverse.algorithms import convert_klut_to_aig, equivalence_checking, lut_mapping
+from aigverse.networks import DepthKlut
+
+mapped = lut_mapping(aig, cut_size=6)
+assert equivalence_checking(aig, mapped)
+print("LUTs:", mapped.num_gates, "depth:", DepthKlut(mapped).num_levels)
+
+recovered = lut_mapping(aig, algorithm="sat_windowed")
+converted = convert_klut_to_aig(recovered)
+assert equivalence_checking(recovered, converted)
+```
+
+Choose the mapping engine with `algorithm`:
+
+| Selector                | Objective and controls                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `"heuristic"` (default) | Native `lut_map`: depth-oriented mapping followed by area recovery; optionally area-oriented. |
+| `"classic"`             | Native `lut_mapping`: area-flow and exact local area passes over retained cuts.               |
+| `"sat"`                 | Classic seed followed by whole-network SAT area recovery on the original AIG.                 |
+| `"sat_windowed"`        | Classic seed followed by SAT area recovery in windows of original AIG gates.                  |
+
+`cut_size` ranges from 2 to 16 (default 6). `cut_limit` counts retained nontrivial cuts per node, at most 31 for
+heuristic and 24 otherwise. Heuristic-only controls default to `None` and are rejected for other engines. SAT modes
+take `conflict_limit` per solve, and `sat_windowed` takes `window_size` in original AIG gates. Larger cuts and windows
+cost time and memory exponentially in LUT fanin. See {py:func}`~aigverse.algorithms.lut_mapping` for every control.
+
+The [native mapping documentation](https://mockturtle.readthedocs.io/en/latest/algorithms/lut_mapping.html),
+[priority-cut mapping paper](https://people.eecs.berkeley.edu/~alanmi/publications/2007/iccad07_map.pdf), and
+[SAT LUT area-recovery paper](https://people.eecs.berkeley.edu/~alanmi/publications/2018/aspdac18_satlut.pdf)
+provide background on these methods. Structural cut mapping is different from unrestricted functional resynthesis.
+
+{py:func}`~aigverse.algorithms.convert_klut_to_aig` resynthesizes a k-LUT network into an independent AIG,
+preserving a `NamedKlut`'s names in the resulting `NamedAig`. {py:func}`~aigverse.algorithms.cleanup_dangling` also
+accepts k-LUT networks and preserves `NamedKlut` names.
+
 ## Equivalence Checking
 
 Equivalence checking algorithms verify that two logic networks implement the same function, which is especially
@@ -307,3 +350,6 @@ print(f"\nOriginal and optimized benchmark circuits are equivalent: {are_equival
 print(f"This confirms our optimization preserved the circuit's functionality while reducing")
 print(f"the gate count from {aig.num_gates} to {aig_opt.num_gates} AND gates.")
 ```
+
+Pairs involving a {py:class}`~aigverse.networks.Klut` are checked through a LUT miter; `functional_reduction` applies
+only to AIG/AIG pairs.

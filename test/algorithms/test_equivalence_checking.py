@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from aigverse.algorithms import equivalence_checking
-from aigverse.networks import Aig
+from aigverse.networks import Aig, Klut, SequentialAig
 
 
 def test_empty_aigs() -> None:
@@ -41,3 +41,37 @@ def test_aig_and_its_negated_copy(aig_and_negated_copy_pair: tuple[Aig, Aig]) ->
     aig1, aig2 = aig_and_negated_copy_pair
 
     assert equivalence_checking(aig1, aig2) is False
+
+
+@pytest.mark.parametrize("functional_reduction", [True, False])
+@pytest.mark.parametrize("left_klut", [True, False])
+@pytest.mark.parametrize("right_klut", [True, False])
+def test_aig_and_klut_pairs(
+    asymmetric_klut: Klut, *, functional_reduction: bool, left_klut: bool, right_klut: bool
+) -> None:
+    aig = Aig()
+    a, b = aig.create_pi(), aig.create_pi()
+    aig.create_po(aig.create_and(a, ~b))
+    left = asymmetric_klut if left_klut else aig
+    right = asymmetric_klut if right_klut else aig
+
+    assert equivalence_checking(left, right, functional_reduction=functional_reduction) is True
+
+    other = Klut()
+    x, y = other.create_pi(), other.create_pi()
+    other.create_po(other.create_and(x, y))
+
+    assert equivalence_checking(left, other, functional_reduction=functional_reduction) is False
+
+
+@pytest.mark.parametrize("left_klut", [True, False])
+def test_klut_pairs_reject_sequential_inputs(*, left_klut: bool) -> None:
+    pair = (Klut(), SequentialAig()) if left_klut else (SequentialAig(), Klut())
+
+    with pytest.raises(ValueError, match="combinational"):
+        equivalence_checking(*pair)
+
+
+def test_klut_pairs_reject_mismatched_interfaces(simple_and_aig: Aig) -> None:
+    with pytest.raises(RuntimeError, match="PIs or POs"):
+        equivalence_checking(simple_and_aig, Klut())
