@@ -412,6 +412,8 @@ def coverage(session: nox.Session) -> None:
         "--root=.",
         "--filter=src/aigverse/",
         "--include-internal-functions",
+        # Skip the exception-handling branches the compiler adds to every call that may throw.
+        "--exclude-throw-branches",
         f"--lcov={build_dir / 'cpp.info'}",
         f"--json={build_dir / 'cpp.json'}",
         str(build_dir),
