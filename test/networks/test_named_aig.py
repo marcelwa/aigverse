@@ -111,6 +111,9 @@ def test_named_aig_clone_and_copy_preserve_names(named_aig_basic: NamedAig) -> N
         assert candidate.get_name(candidate.make_signal(candidate.pi_at(1))) == "x1"
         assert candidate.has_output_name(0)
         assert candidate.get_output_name(0) == "out"
+        candidate.create_pi("x2")
+        assert candidate.num_pis == 3
+    assert aig.num_pis == 2
 
 
 def test_named_aig_complex_circuit(

@@ -479,7 +479,7 @@ class NamedAig(Aig):
 
     @overload
     def __init__(self, ntk: NamedAig) -> None:
-        """Copies from another named view."""
+        """Copies names while sharing network storage. Use clone() for independence."""
 
     @overload
     def __init__(self, ntk: Aig) -> None:
@@ -487,15 +487,15 @@ class NamedAig(Aig):
 
     @override
     def clone(self) -> NamedAig:
-        """Creates a structural copy including names."""
+        """Creates an independent copy."""
 
     @override
     def __copy__(self) -> NamedAig:
-        """Returns a shallow copy of the named view."""
+        """Returns an independent copy."""
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> NamedAig:
-        """Returns a deep copy of the named view."""
+        """Returns an independent copy."""
 
     @override
     def create_pi(self, name: str = "") -> AigSignal:
@@ -537,24 +537,20 @@ class DepthAig(Aig):
         """Creates an empty depth view."""
 
     @overload
-    def __init__(self, ntk: DepthAig) -> None:
-        """Copies from another depth view."""
-
-    @overload
     def __init__(self, ntk: Aig) -> None:
-        """Creates a depth view over an existing network."""
+        """Creates a depth view sharing the network's storage. Use clone() for independence."""
 
     @override
     def clone(self) -> DepthAig:
-        """Creates a copy of the depth view."""
+        """Creates an independent copy."""
 
     @override
     def __copy__(self) -> DepthAig:
-        """Returns a shallow copy of the depth view."""
+        """Returns an independent copy."""
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> DepthAig:
-        """Returns a deep copy of the depth view."""
+        """Returns an independent copy."""
 
     @property
     def num_levels(self) -> int:
@@ -582,23 +578,19 @@ class FanoutAig(Aig):
 
     @overload
     def __init__(self, ntk: Aig) -> None:
-        """Creates a fanout view over an existing network."""
-
-    @overload
-    def __init__(self, ntk: FanoutAig) -> None:
-        """Copies from another fanout view."""
+        """Creates a fanout view sharing the network's storage. Use clone() for independence."""
 
     @override
     def clone(self) -> FanoutAig:
-        """Creates a structural copy of the fanout view."""
+        """Creates an independent copy."""
 
     @override
     def __copy__(self) -> FanoutAig:
-        """Returns a shallow copy of the fanout view."""
+        """Returns an independent copy."""
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> FanoutAig:
-        """Returns a deep copy of the fanout view."""
+        """Returns an independent copy."""
 
     def fanouts(self, n: int) -> list[int]:
         """Returns fanout nodes of node ``n``."""
@@ -731,15 +723,15 @@ class SequentialAig(Aig):
 
     @override
     def clone(self) -> SequentialAig:
-        """Creates a structural copy of the sequential network."""
+        """Creates an independent copy."""
 
     @override
     def __copy__(self) -> SequentialAig:
-        """Returns a shallow copy of the sequential network."""
+        """Returns an independent copy."""
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> SequentialAig:
-        """Returns a deep copy of the sequential network."""
+        """Returns an independent copy."""
 
     @override
     def create_pi(self) -> AigSignal:
