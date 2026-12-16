@@ -37,9 +37,10 @@ representations for downstream data science and ML pipelines.
 
 ## ✨ Features
 
-- **Efficient Logic Representation**: Use And-Inverter Graphs (AIGs) to model and manipulate logic circuits in Python.
-- **File Format Support**: Read and write AIGER, Verilog, Bench, PLA, ... files for interoperability with other logic
-  synthesis tools.
+- **Efficient Logic Representation**: Use And-Inverter Graphs (AIGs) and k-LUT networks to model and manipulate logic
+  circuits in Python.
+- **File Format Support**: Read and write AIGER, Verilog, Bench, PLA, BLIF, ... files for interoperability with other
+  logic synthesis tools.
 - **C++ Backend**: Leverage the performance of the EPFL Logic Synthesis Libraries for fast logic synthesis and
   optimization.
 - **High-Level API**: Simplify logic synthesis tasks with a Pythonic interface for AIG manipulation and optimization.
@@ -72,8 +73,8 @@ pip install aigverse
 ```
 
 Concurrent read-only algorithms and exports can share a network. Mutating a network requires caller synchronization,
-including in-place optimization and creating, updating, or destroying `DepthAig`, `FanoutAig`, and `AigCut` views that
-share its storage. The same synchronization must cover every alias of that network; use independent `Aig.clone()`
+including in-place optimization and creating, updating, or destroying `DepthAig`, `FanoutAig`, `AigCut`, `DepthKlut`,
+and `FanoutKlut` views that share its storage. The same synchronization must cover every alias; use independent `clone()`
 copies when workers need to mutate their own networks.
 
 ### 🔌 Adapters

@@ -100,17 +100,17 @@
     def __hash__(self) -> int:
         \doc
 
-^aigverse\.networks\.(NamedAig|DepthAig|FanoutAig|SequentialAig)\.(clone|__copy__)$:
+^aigverse\.networks\.(NamedAig|DepthAig|FanoutAig|SequentialAig|NamedKlut|DepthKlut|FanoutKlut)\.(clone|__copy__)$:
     @override
     def \2(self) -> \1:
         \doc
 
-^aigverse\.networks\.(NamedAig|DepthAig|FanoutAig|SequentialAig)\.__deepcopy__$:
+^aigverse\.networks\.(NamedAig|DepthAig|FanoutAig|SequentialAig|NamedKlut|DepthKlut|FanoutKlut)\.__deepcopy__$:
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> \1:
         \doc
 
-^aigverse\.networks\.(Aig|AigCut)\.__deepcopy__$:
+^aigverse\.networks\.(Aig|AigCut|Klut)\.__deepcopy__$:
     def __deepcopy__(self, memo: dict[int, Any]) -> \1:
         \doc
 
@@ -132,6 +132,21 @@
 ^aigverse\.networks\.(DepthAig|SequentialAig)\.create_po$:
     @override
     def create_po(self, f: AigSignal) -> int:
+        \doc
+
+^aigverse\.networks\.NamedKlut\.create_pi$:
+    @override
+    def create_pi(self, name: str = "") -> int:
+        \doc
+
+^aigverse\.networks\.NamedKlut\.create_po$:
+    @override
+    def create_po(self, f: int, name: str = "") -> int:
+        \doc
+
+^aigverse\.networks\.DepthKlut\.create_po$:
+    @override
+    def create_po(self, f: int) -> int:
         \doc
 
 ^aigverse\.networks\.SequentialAig\.create_pi$:
@@ -257,4 +272,12 @@
 
 ^aigverse\.io\.(write_aiger|write_verilog|write_dot)$:
     def \1(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[str | bytes]) -> None:
+        \doc
+
+^aigverse\.io\.read_blif_into_klut$:
+    def read_blif_into_klut(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedKlut:
+        \doc
+
+^aigverse\.io\.write_blif$:
+    def write_blif(ntk: aigverse.networks.Klut, filename: str | bytes | os.PathLike[str | bytes]) -> None:
         \doc
