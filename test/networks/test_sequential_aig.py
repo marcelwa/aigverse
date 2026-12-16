@@ -157,6 +157,11 @@ def test_sequential_aig_clone_and_copy_preserve_wrapper_type(
         assert candidate.num_registers == 1
         assert candidate.num_pos == 1
         assert candidate.num_pis == 1
+        candidate.create_ro()
+        candidate.create_ri(candidate.get_constant(False))
+        assert candidate.num_registers == 2
+    assert saig.num_registers == 1
+    assert saig.size == cloned.size - 1
 
 
 def test_sequential_aig_pickle_raises(
