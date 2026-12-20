@@ -205,6 +205,10 @@ cache-keys = [
     { file = "python/**/*.py" },
 ]
 
+[tool.uv.dependency-groups]
+# Patched Soup Sieve releases require Python 3.11.5 or newer.
+docs = { requires-python = ">=3.11.5" }
+
 [tool.uv.sources]
 aigverse = { workspace = true }
 
