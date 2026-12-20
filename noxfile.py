@@ -101,38 +101,23 @@ def cpp_lint(session: nox.Session) -> None:
         external=True,
     )
 
-    with tempfile.TemporaryDirectory() as temp_dir:
-        # `cpp-linter` reports its verdict the way the action reads it -- as a
-        # `checks-failed` line in the file `GITHUB_OUTPUT` names -- and exits 0 either way.
-        # The findings themselves only ever reach the step summary, so route that to a file
-        # and print it; without it the run reports a count and nothing to act on.
-        output = Path(temp_dir) / "github-output"
-        output.touch()
-        summary = Path(temp_dir) / "summary.md"
-        session.run(
-            "cpp-linter",
-            "--style=",
-            "--tidy-checks=",
-            f"--version={session.bin}",
-            f"--database={build_dir}",
-            "--ignore=build|libs/*|docs/*",
-            f"--extra-arg=-I{root / 'include'}",
-            f"--extra-arg=-I{root / 'src' / 'aigverse'}",
-            f"--files-changed-only={'false' if all_files else 'true'}",
-            *(() if all_files else (f"--diff-base={diff_base}",)),
-            "--lines-changed-only=false",
-            "--thread-comments=false",
-            "--step-summary=true",
-            f"--summary-output-file={summary}",
-            "--file-annotations=false",
-            "--jobs=0",
-            "--verbosity=info",
-            env={"GITHUB_OUTPUT": str(output)},
-        )
-        results = dict(line.split("=", 1) for line in output.read_text().splitlines())
-        if int(results["checks-failed"]) != 0:
-            print(summary.read_text())
-            session.error(f"Clang-Tidy reported {results['checks-failed']} finding(s)")
+    session.run(
+        "cpp-linter",
+        "--style=",
+        "--tidy-checks=",
+        f"--version={session.bin}",
+        f"--database={build_dir}",
+        "--ignore=build|libs/*|docs/*",
+        f"--extra-arg=-I{root / 'include'}",
+        f"--extra-arg=-I{root / 'src' / 'aigverse'}",
+        f"--files-changed-only={'false' if all_files else 'true'}",
+        *(() if all_files else (f"--diff-base={diff_base}",)),
+        "--lines-changed-only=false",
+        "--thread-comments=false",
+        "--file-annotations=true",
+        "--strict=true",
+        "--verbosity=info",
+    )
 
 
 # Wheels built during this nox invocation, keyed by (group, wheel tag). Memoized
