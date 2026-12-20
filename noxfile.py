@@ -97,6 +97,8 @@ def cpp_lint(session: nox.Session) -> None:
         "-G",
         "Ninja",
         "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+        # On Windows, nanobind split mode needs the stable ABI component supplied by scikit-build in wheel builds.
+        *(("-DSKBUILD_SABI_COMPONENT=Development.SABIModule",) if os.name == "nt" else ()),
         f"-DPython_EXECUTABLE={Path(session.bin) / 'python'}",
         external=True,
     )
