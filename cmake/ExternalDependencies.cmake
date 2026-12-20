@@ -16,6 +16,11 @@ find_package(
   REQUIRED
   COMPONENTS Interpreter Development.Module ${SKBUILD_SABI_COMPONENT})
 
+# Match the extension suffix to the wheel ABI, not the build interpreter.
+if(SKBUILD_SABI_VERSION AND SKBUILD_SOABI AND Python_SOSABI)
+  set(Python_SOSABI "${SKBUILD_SOABI}")
+endif()
+
 if(Python_EXECUTABLE)
   message(STATUS "Python executable: ${Python_EXECUTABLE}")
 else()

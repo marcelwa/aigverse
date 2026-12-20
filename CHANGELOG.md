@@ -16,6 +16,9 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Keep stable ABI wheels built on Python 3.15 importable on older supported versions and
+  prevent reuse of incompatible editable wheels.
+
 - 🐛 Raise `IndexError` for out-of-range AIG nodes, signals, and interface indices instead of crashing or
   returning another node's data ([#640]) ([**@marcelwa**])
 - 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
