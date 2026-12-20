@@ -79,25 +79,25 @@ dev = [
     { name = "vcs-versioning" },
 ]
 docs = [
-    { name = "furo" },
-    { name = "graphviz" },
-    { name = "matplotlib" },
-    { name = "myst-nb" },
-    { name = "networkx", version = "3.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "furo", marker = "python_full_version >= '3.11.5'" },
+    { name = "graphviz", marker = "python_full_version >= '3.11.5'" },
+    { name = "matplotlib", marker = "python_full_version >= '3.11.5'" },
+    { name = "myst-nb", marker = "python_full_version >= '3.11.5'" },
+    { name = "networkx", version = "3.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11.5' and python_full_version < '3.12'" },
     { name = "networkx", version = "3.7", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11.5' and python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "pygraphviz" },
-    { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "pygraphviz", marker = "python_full_version >= '3.11.5'" },
+    { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11.5' and python_full_version < '3.12'" },
     { name = "sphinx", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.12.*'" },
     { name = "sphinx", version = "9.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
-    { name = "sphinx-autoapi" },
-    { name = "sphinx-copybutton" },
-    { name = "sphinx-design" },
-    { name = "sphinx-llm" },
-    { name = "sphinxcontrib-svg2pdfconverter" },
-    { name = "sphinxext-opengraph" },
-    { name = "torch" },
+    { name = "sphinx-autoapi", marker = "python_full_version >= '3.11.5'" },
+    { name = "sphinx-copybutton", marker = "python_full_version >= '3.11.5'" },
+    { name = "sphinx-design", marker = "python_full_version >= '3.11.5'" },
+    { name = "sphinx-llm", marker = "python_full_version >= '3.11.5'" },
+    { name = "sphinxcontrib-svg2pdfconverter", marker = "python_full_version >= '3.11.5'" },
+    { name = "sphinxext-opengraph", marker = "python_full_version >= '3.11.5'" },
+    { name = "torch", marker = "python_full_version >= '3.11.5'" },
 ]
 examples = [
     { name = "matplotlib" },
@@ -118,6 +118,9 @@ test = [
 torch = [
     { name = "torch" },
 ]
+
+[package.group-requires-python]
+docs = ">=3.11.5"
 
 [package.metadata]
 requires-dist = [
@@ -174,25 +177,25 @@ dev = [
     { name = "vcs-versioning", specifier = "~=2.6.0" },
 ]
 docs = [
-    { name = "furo", specifier = ">=2024.8.6" },
-    { name = "graphviz", specifier = ">=0.20" },
-    { name = "matplotlib", specifier = ">=3.8" },
-    { name = "myst-nb", specifier = ">=1.1.2" },
-    { name = "networkx", specifier = ">=3.0.0" },
-    { name = "numpy", specifier = ">=1.23.2" },
+    { name = "furo", marker = "python_full_version >= '3.11.5'", specifier = ">=2024.8.6" },
+    { name = "graphviz", marker = "python_full_version >= '3.11.5'", specifier = ">=0.20" },
+    { name = "matplotlib", marker = "python_full_version >= '3.11.5'", specifier = ">=3.8" },
+    { name = "myst-nb", marker = "python_full_version >= '3.11.5'", specifier = ">=1.1.2" },
+    { name = "networkx", marker = "python_full_version >= '3.11.5'", specifier = ">=3.0.0" },
+    { name = "numpy", marker = "python_full_version >= '3.11.5'", specifier = ">=1.23.2" },
     { name = "numpy", marker = "python_full_version >= '3.12'", specifier = ">=1.26.0" },
     { name = "numpy", marker = "python_full_version >= '3.13'", specifier = ">=2.1.0" },
     { name = "numpy", marker = "python_full_version >= '3.14'", specifier = ">=2.3.2" },
     { name = "numpy", marker = "python_full_version >= '3.15'", specifier = ">=2.5.2" },
-    { name = "pygraphviz", specifier = ">=1.9.0" },
-    { name = "sphinx", specifier = ">=8.2.3" },
-    { name = "sphinx-autoapi", specifier = ">=3.3.3" },
-    { name = "sphinx-copybutton", specifier = ">=0.5.2" },
-    { name = "sphinx-design", specifier = ">=0.6.1" },
-    { name = "sphinx-llm", specifier = ">=0.4.1" },
-    { name = "sphinxcontrib-svg2pdfconverter", specifier = ">=1.2.3" },
-    { name = "sphinxext-opengraph", specifier = ">=0.9.1" },
-    { name = "torch", specifier = ">=2.2.0" },
+    { name = "pygraphviz", marker = "python_full_version >= '3.11.5'", specifier = ">=1.9.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.11.5'", specifier = ">=8.2.3" },
+    { name = "sphinx-autoapi", marker = "python_full_version >= '3.11.5'", specifier = ">=3.3.3" },
+    { name = "sphinx-copybutton", marker = "python_full_version >= '3.11.5'", specifier = ">=0.5.2" },
+    { name = "sphinx-design", marker = "python_full_version >= '3.11.5'", specifier = ">=0.6.1" },
+    { name = "sphinx-llm", marker = "python_full_version >= '3.11.5'", specifier = ">=0.4.1" },
+    { name = "sphinxcontrib-svg2pdfconverter", marker = "python_full_version >= '3.11.5'", specifier = ">=1.2.3" },
+    { name = "sphinxext-opengraph", marker = "python_full_version >= '3.11.5'", specifier = ">=0.9.1" },
+    { name = "torch", marker = "python_full_version >= '3.11.5'", specifier = ">=2.2.0" },
     { name = "torch", marker = "python_full_version >= '3.13'", specifier = ">=2.6.0" },
     { name = "torch", marker = "python_full_version >= '3.14'", specifier = ">=2.9.0" },
     { name = "torch", marker = "python_full_version >= '3.15'", specifier = ">=2.15.0" },
@@ -292,8 +295,7 @@ name = "beautifulsoup4"
 version = "4.15.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "soupsieve", version = "2.10", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11.5'" },
-    { name = "soupsieve", version = "4.1.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11.5'" },
+    { name = "soupsieve" },
     { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/43/65/318323f98dbee45d42dff61d8f047181bc6f2268a9068cfad035a46be5af/beautifulsoup4-4.15.0.tar.gz", hash = "sha256:288e3ca7d54b06f2ac191970bc275c1939cb46d450b255bf6718b04aa37ab4f7", size = 632571, upload-time = "2026-06-07T16:44:20.453Z" }
@@ -1091,7 +1093,6 @@ source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version == '3.12.*'",
     "python_full_version >= '3.11.5' and python_full_version < '3.12'",
-    "python_full_version < '3.11.5'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/ae/b6/03bb70946330e88ffec97aefd3ea75ba575cb2e762061e0e62a213befee8/docutils-0.22.4.tar.gz", hash = "sha256:4db53b1fde9abecbb74d91230d32ab626d94f6badfc575d6db9194a49df29968", size = 2291750, upload-time = "2025-12-18T19:00:26.443Z" }
 wheels = [
@@ -3183,30 +3184,11 @@ wheels = [
 
 [[package]]
 name = "soupsieve"
-version = "2.10"
+version = "4.1.6"
 source = { registry = "https://pypi.org/simple" }
-resolution-markers = [
-    "python_full_version < '3.11.5'",
-]
-sdist = { url = "https://files.pythonhosted.org/packages/71/c3/1b817965ac12dc002d7c9cd7dfffdd7d4fbf9b45763ef2ffe7b86ee94670/soupsieve-2.10.tar.gz", hash = "sha256:49e9380d7d2905463583bafe285e818c7366a9ed7b3aee221c1ac79c905d8bc0", size = 124337, upload-time = "2026-09-24T02:36:35.048Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/57/81/cca525e61310a48ce0e1e52e91e6decd9dbdf3c2c349ff650a97fb401378/soupsieve-4.1.6.tar.gz", hash = "sha256:7bf8e1f92ffd3fffa5ed6e6bea5522ffebb7ea54e1d50e53552f3f5973bd6290", size = 206795, upload-time = "2026-12-19T16:47:36.533Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/66/87/5ed59e1d0290564e2027ed066c52b059892c4637741337fc0967183c8d4d/soupsieve-2.10-py3-none-any.whl", hash = "sha256:8596eb8967d744174820280fa62b4542a2e955bfaccca73ed8a13c6eb8e9b502", size = 38019, upload-time = "2026-09-24T02:36:33.709Z" },
-]
-
-[[package]]
-name = "soupsieve"
-version = "4.1.5"
-source = { registry = "https://pypi.org/simple" }
-resolution-markers = [
-    "python_full_version >= '3.15'",
-    "python_full_version == '3.14.*'",
-    "python_full_version == '3.13.*'",
-    "python_full_version == '3.12.*'",
-    "python_full_version >= '3.11.5' and python_full_version < '3.12'",
-]
-sdist = { url = "https://files.pythonhosted.org/packages/6a/1a/6be7f2948e3451db491bda7a8aaa4838d93c41953a3bc450ddba343b2038/soupsieve-4.1.5.tar.gz", hash = "sha256:ecf116ecab8a6e45683751760e7b0808a830695ee0323ccb297bb25cb2f40646", size = 193121, upload-time = "2026-12-12T18:35:43.733Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/3b/91a60d8304276888a5f4cbf0430de9d8fe68e5ac15e0721f858d368c4011/soupsieve-4.1.5-py3-none-any.whl", hash = "sha256:dc826c879da19a5f4bac5bc326dbf02972eaae9fb63da33737ffa176112e073e", size = 62697, upload-time = "2026-12-12T18:35:42.488Z" },
+    { url = "https://files.pythonhosted.org/packages/68/61/738a07f9d9db838bb0b81d3c99f3e0c812cbff141863174fcd6d5dea5517/soupsieve-4.1.6-py3-none-any.whl", hash = "sha256:85558f511c7d71e6695637939f3ff5997d54100abeca44df0d02903fe9368808", size = 66010, upload-time = "2026-12-19T16:47:35.489Z" },
 ]
 
 [[package]]
@@ -3215,7 +3197,6 @@ version = "9.0.4"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.11.5' and python_full_version < '3.12'",
-    "python_full_version < '3.11.5'",
 ]
 dependencies = [
     { name = "alabaster" },
