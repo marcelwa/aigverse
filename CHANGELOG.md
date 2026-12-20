@@ -17,7 +17,7 @@ releases may include breaking changes.
 ### Fixed
 
 - 🐛 Keep stable ABI wheels built on Python 3.15 importable on older supported versions and
-  prevent reuse of incompatible editable wheels.
+  prevent reuse of incompatible editable wheels ([#659]) ([**@marcelwa**])
 
 - 🐛 Raise `IndexError` for out-of-range AIG nodes, signals, and interface indices instead of crashing or
   returning another node's data ([#640]) ([**@marcelwa**])
@@ -306,6 +306,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#659]: https://github.com/marcelwa/aigverse/pull/659
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
 [#609]: https://github.com/marcelwa/aigverse/pull/609
