@@ -1,5 +1,6 @@
 #pragma once
 
+#include "aigverse/clone.hpp"
 #include "aigverse/types.hpp"
 
 #include <mockturtle/algorithms/simulation.hpp>  // NOLINT(misc-include-cleaner)
@@ -386,12 +387,7 @@ nanobind::dict to_graph_tensors(const Ntk& ntk, const node_tensor_encoding node_
     std::optional<mockturtle::depth_view<Ntk>> depth_ntk{};
     if (levels)
     {
-        // The depth view writes traversal state into its network.
-#ifdef NB_FREE_THREADED
-        depth_ntk.emplace(ntk.clone());
-#else
-        depth_ntk.emplace(ntk);
-#endif
+        depth_ntk.emplace(isolate(ntk));
     }
 
     const auto* simulated_nodes = node_tts ? &node_truth_tables.value() : nullptr;

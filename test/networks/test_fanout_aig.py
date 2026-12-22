@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import gc
 from typing import TYPE_CHECKING
 
 import pytest
@@ -38,6 +39,26 @@ def test_fanout_aig_clone_and_copy_preserve_wrapper_type(
     for candidate in (cloned, shallow, deep):
         assert isinstance(candidate, FanoutAig)
         assert candidate.fanout_size(candidate.get_node(gate0)) == 1
+        candidate.create_po(candidate.create_and(gate0, ~candidate.make_signal(candidate.pi_at(2))))
+        assert len(candidate.fanouts(candidate.get_node(gate0))) == 2
+    assert len(aig.fanouts(aig.get_node(gate0))) == 1
+
+    source = aig.clone()
+    detached = (source.clone(), FanoutAig(source))
+    del source
+    gc.collect()
+    for candidate in detached:
+        candidate.create_po(candidate.create_and(gate0, ~candidate.make_signal(candidate.pi_at(2))))
+        assert len(candidate.fanouts(candidate.get_node(gate0))) == 2
+
+
+def test_fanout_aig_fresh_inputs_have_no_fanouts() -> None:
+    aig = FanoutAig()
+    fresh = [aig.create_pi() for _ in range(3000)]
+
+    assert not any(aig.fanouts(aig.get_node(pi)) for pi in fresh)
+    gate = aig.create_and(fresh[0], fresh[-1])
+    assert aig.fanouts(aig.get_node(fresh[-1])) == [aig.get_node(gate)]
 
 
 def test_fanout_aig_out_of_range_node_raises(

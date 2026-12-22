@@ -56,7 +56,7 @@ klut map_luts(const aig& ntk, const std::string& algorithm, const uint32_t cut_s
         throw nb::value_error("required_delay requires area_oriented_mapping=False");
     }
 
-    const auto cleaned = mockturtle::cleanup_dangling(ntk);
+    auto cleaned = mockturtle::cleanup_dangling(ntk);
     if (heuristic && cleaned.num_gates() != 0)
     {
         mockturtle::lut_map_params ps{};
