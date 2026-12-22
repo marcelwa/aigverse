@@ -48,8 +48,8 @@ def equivalence_checking(
         spec: The specification network.
         impl: The implementation network.
         conflict_limit: SAT conflict limit. A value of ``0`` means no limit.
-        functional_reduction: Whether to perform functional reduction of an AIG/AIG miter before checking.
-            Native functional reduction is not applied when either input is a Klut.
+        functional_reduction: Whether to perform functional reduction of the miter before checking. Ignored if either
+            input is a Klut.
         verbose: Whether to print verbose progress output.
 
     Returns:
@@ -57,7 +57,7 @@ def equivalence_checking(
         procedure did not finish before the configured limit.
 
     Raises:
-        ValueError: For Aig/Klut or Klut/Klut comparisons, if an input is sequential or any LUT has 32 or more fanins.
+        ValueError: If any LUT has 32 or more fanins.
         RuntimeError: If miter construction fails due to incompatible interfaces (PI/PO count mismatch).
     """
 
@@ -67,18 +67,14 @@ def cleanup_dangling(
 ) -> aigverse.networks.Aig: ...
 @overload
 def cleanup_dangling(
-    ntk: aigverse.networks.NamedKlut, *, remove_dangling_pis: bool = False, remove_redundant_pos: bool = False
-) -> aigverse.networks.NamedKlut: ...
-@overload
-def cleanup_dangling(
     ntk: aigverse.networks.Klut, *, remove_dangling_pis: bool = False, remove_redundant_pos: bool = False
 ) -> aigverse.networks.Klut:
     """Removes dangling logic (dead nodes) from a network.
 
     Args:
         ntk: The input logic network.
-        remove_dangling_pis: Whether to also remove primary inputs with no fanouts in the input network.
-        remove_redundant_pos: Whether to remove outputs driven directly by primary inputs or constants.
+        remove_dangling_pis: Whether to also remove dangling primary inputs.
+        remove_redundant_pos: Whether to remove redundant primary outputs.
 
     Returns:
         A cleaned network with dangling structures removed.
@@ -325,21 +321,16 @@ def lut_mapping(
     algorithm: Literal["heuristic", "classic", "sat", "sat_windowed"] = "heuristic",
     cut_size: int = 6,
     cut_limit: int = 8,
-    area_oriented_mapping: bool | None = None,
     area_flow_rounds: int = 1,
     ela_rounds: int | None = None,
     verbose: bool = False,
-    compute_truth: bool | None = None,
-    minimize_truth_table: bool | None = None,
-    required_delay: int | None = None,
-    relax_required: int | None = None,
-    recompute_cuts: bool | None = None,
-    area_share_rounds: int | None = None,
-    edge_optimization: bool | None = None,
-    cut_expansion: bool | None = None,
-    remove_dominated_cuts: bool | None = None,
-    conflict_limit: int | None = None,
-    window_size: int | None = None,
+    area_oriented_mapping: bool = False,
+    required_delay: int = 0,
+    area_share_rounds: int = 2,
+    recompute_cuts: bool = True,
+    compute_truth: bool = False,
+    conflict_limit: int = 10000,
+    window_size: int = 32,
 ) -> aigverse.networks.NamedKlut:
     """Maps a combinational AIG to a fresh k-LUT network, preserving its interface.
 
@@ -349,32 +340,25 @@ def lut_mapping(
             SAT modes improve a classic seed on the original AIG before collapsing it.
         cut_size: Maximum LUT fanin count, from 2 to 16.
         cut_limit: Retained nontrivial cuts per node, from 1 to 31 for heuristic or 1 to 24 otherwise.
-        area_oriented_mapping: Defaults to False for heuristic, True otherwise. Only heuristic supports False.
-        area_flow_rounds: Additional area-flow passes after initialization, nonnegative.
-        ela_rounds: Exact local area passes, nonnegative. Defaults to 2 for heuristic, 1 otherwise.
+        area_flow_rounds: Additional area-flow passes after initialization.
+        ela_rounds: Exact local area passes. Defaults to 2 for heuristic, 1 otherwise.
         verbose: Whether to print native progress information.
-        compute_truth: Heuristic only; compute cut truth tables during mapping (default False).
+        area_oriented_mapping: Heuristic only; optimize area instead of depth.
+        required_delay: Heuristic only; depth to trade for area, or 0 for the minimum depth.
+            Requires delay-oriented mapping.
+        area_share_rounds: Heuristic only; backward area-sharing passes. Ignored otherwise.
+        recompute_cuts: Heuristic only; recompute cuts at each pass.
+        compute_truth: Heuristic only; use cut truth tables to drop inputs a cut does not depend on.
             Every returned LUT has its truth table regardless of this setting.
-        minimize_truth_table: Heuristic only; minimize cut support. Defaults to compute_truth;
-            True requires compute_truth=True.
-        required_delay: Heuristic only; absolute depth target (default 0, no target).
-        relax_required: Heuristic only; percentage depth relaxation (default 0).
-            Timing controls require delay orientation and cannot both be positive.
-        recompute_cuts: Heuristic only; recompute cuts at each pass (default True).
-        area_share_rounds: Heuristic only; backward area-sharing passes (default 2).
-        edge_optimization: Heuristic only; reduce LUT input edges (default True).
-        cut_expansion: Heuristic only; expand cuts. Defaults to True only with recompute_cuts=True
-            and compute_truth=False; explicitly enabling it otherwise is invalid.
-        remove_dominated_cuts: Heuristic only; discard contained cuts (default True).
-        conflict_limit: SAT modes only; conflicts per solve (default 10000, 0 means unlimited), at most INT_MAX.
-        window_size: sat_windowed only; positive maximum number of original-network gates per window (default 32).
-            Cells whose mandatory pivot cone exceeds this limit are skipped, so the classic seed may be retained.
+        conflict_limit: SAT modes only; conflicts per solve, where 0 means unlimited. Ignored otherwise.
+        window_size: ``"sat_windowed"`` only; maximum number of AIG gates per window. Ignored otherwise.
+            Cells whose cone exceeds it keep their classic mapping.
 
     Returns:
         An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
 
     Raises:
-        ValueError: If the input is sequential, a control is out of range, or controls are incompatible.
+        ValueError: If the input has registers, a control is out of range, or controls are incompatible.
     """
 
 @overload
@@ -384,21 +368,16 @@ def lut_mapping(
     algorithm: Literal["heuristic", "classic", "sat", "sat_windowed"] = "heuristic",
     cut_size: int = 6,
     cut_limit: int = 8,
-    area_oriented_mapping: bool | None = None,
     area_flow_rounds: int = 1,
     ela_rounds: int | None = None,
     verbose: bool = False,
-    compute_truth: bool | None = None,
-    minimize_truth_table: bool | None = None,
-    required_delay: int | None = None,
-    relax_required: int | None = None,
-    recompute_cuts: bool | None = None,
-    area_share_rounds: int | None = None,
-    edge_optimization: bool | None = None,
-    cut_expansion: bool | None = None,
-    remove_dominated_cuts: bool | None = None,
-    conflict_limit: int | None = None,
-    window_size: int | None = None,
+    area_oriented_mapping: bool = False,
+    required_delay: int = 0,
+    area_share_rounds: int = 2,
+    recompute_cuts: bool = True,
+    compute_truth: bool = False,
+    conflict_limit: int = 10000,
+    window_size: int = 32,
 ) -> aigverse.networks.Klut:
     """Maps a combinational AIG to a fresh k-LUT network, preserving its interface.
 
@@ -408,32 +387,25 @@ def lut_mapping(
             SAT modes improve a classic seed on the original AIG before collapsing it.
         cut_size: Maximum LUT fanin count, from 2 to 16.
         cut_limit: Retained nontrivial cuts per node, from 1 to 31 for heuristic or 1 to 24 otherwise.
-        area_oriented_mapping: Defaults to False for heuristic, True otherwise. Only heuristic supports False.
-        area_flow_rounds: Additional area-flow passes after initialization, nonnegative.
-        ela_rounds: Exact local area passes, nonnegative. Defaults to 2 for heuristic, 1 otherwise.
+        area_flow_rounds: Additional area-flow passes after initialization.
+        ela_rounds: Exact local area passes. Defaults to 2 for heuristic, 1 otherwise.
         verbose: Whether to print native progress information.
-        compute_truth: Heuristic only; compute cut truth tables during mapping (default False).
+        area_oriented_mapping: Heuristic only; optimize area instead of depth.
+        required_delay: Heuristic only; depth to trade for area, or 0 for the minimum depth.
+            Requires delay-oriented mapping.
+        area_share_rounds: Heuristic only; backward area-sharing passes. Ignored otherwise.
+        recompute_cuts: Heuristic only; recompute cuts at each pass.
+        compute_truth: Heuristic only; use cut truth tables to drop inputs a cut does not depend on.
             Every returned LUT has its truth table regardless of this setting.
-        minimize_truth_table: Heuristic only; minimize cut support. Defaults to compute_truth;
-            True requires compute_truth=True.
-        required_delay: Heuristic only; absolute depth target (default 0, no target).
-        relax_required: Heuristic only; percentage depth relaxation (default 0).
-            Timing controls require delay orientation and cannot both be positive.
-        recompute_cuts: Heuristic only; recompute cuts at each pass (default True).
-        area_share_rounds: Heuristic only; backward area-sharing passes (default 2).
-        edge_optimization: Heuristic only; reduce LUT input edges (default True).
-        cut_expansion: Heuristic only; expand cuts. Defaults to True only with recompute_cuts=True
-            and compute_truth=False; explicitly enabling it otherwise is invalid.
-        remove_dominated_cuts: Heuristic only; discard contained cuts (default True).
-        conflict_limit: SAT modes only; conflicts per solve (default 10000, 0 means unlimited), at most INT_MAX.
-        window_size: sat_windowed only; positive maximum number of original-network gates per window (default 32).
-            Cells whose mandatory pivot cone exceeds this limit are skipped, so the classic seed may be retained.
+        conflict_limit: SAT modes only; conflicts per solve, where 0 means unlimited. Ignored otherwise.
+        window_size: ``"sat_windowed"`` only; maximum number of AIG gates per window. Ignored otherwise.
+            Cells whose cone exceeds it keep their classic mapping.
 
     Returns:
         An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
 
     Raises:
-        ValueError: If the input is sequential, a control is out of range, or controls are incompatible.
+        ValueError: If the input has registers, a control is out of range, or controls are incompatible.
     """
 
 @overload
