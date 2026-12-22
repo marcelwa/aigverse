@@ -38,7 +38,7 @@ void check_node(const Ntk& ntk, const uint64_t n)
 }
 
 /**
- * @brief Validates an argument that is a node, a signal, or a vector of signals; accepts any other argument.
+ * @brief Validates an argument that is a node, a signal, or a vector of either; accepts any other argument.
  */
 template <typename Ntk, typename Arg>
 void check_arg(const Ntk& ntk, const Arg& arg)
@@ -51,11 +51,12 @@ void check_arg(const Ntk& ntk, const Arg& arg)
     {
         check_node(ntk, ntk.get_node(arg));
     }
-    else if constexpr (std::is_same_v<Arg, std::vector<mockturtle::signal<Ntk>>>)
+    else if constexpr (std::is_same_v<Arg, std::vector<mockturtle::signal<Ntk>>> ||
+                       std::is_same_v<Arg, std::vector<mockturtle::node<Ntk>>>)
     {
-        for (const auto& f : arg)
+        for (const auto& element : arg)
         {
-            check_arg(ntk, f);
+            check_arg(ntk, element);
         }
     }
 }
@@ -109,6 +110,43 @@ auto checked_at(Result (Ntk::*at)(uint32_t, Rest...), Count count)
             throw nanobind::index_error("index out of range");
         }
         return (ntk.*at)(static_cast<uint32_t>(index), rest...);
+    };
+}
+
+/**
+ * @brief Wraps a signal lookup so that it raises `message` for a signal at none of the `count(ntk)` positions.
+ */
+template <typename Ntk, typename Count>
+auto checked_index(uint32_t (Ntk::*index_of)(const mockturtle::signal<Ntk>&) const, Count count, const char* message)
+{
+    return [index_of, count, message](const Ntk& ntk, const mockturtle::signal<Ntk>& s)
+    {
+        check_arg(ntk, s);
+        const auto index = (ntk.*index_of)(s);
+        if (index >= std::invoke(count, ntk))
+        {
+            throw nanobind::value_error(message);
+        }
+        return index;
+    };
+}
+
+/**
+ * @brief Wraps an input-node lookup so that it raises `message` for a node that does not satisfy `is_input`.
+ *
+ * The predicate runs first because native lookups return unrelated data for other nodes, or assert in debug builds.
+ */
+template <typename Ntk>
+auto checked_input_index(uint32_t (Ntk::*index_of)(const mockturtle::node<Ntk>&) const,
+                         bool (Ntk::*is_input)(const mockturtle::node<Ntk>&) const, const char* message)
+{
+    return [index_of, is_input, message](const Ntk& ntk, const mockturtle::node<Ntk>& n)
+    {
+        if (!checked(is_input)(ntk, n))
+        {
+            throw nanobind::value_error(message);
+        }
+        return (ntk.*index_of)(n);
     };
 }
 
@@ -223,6 +261,25 @@ void bind_copies(Class& cls, Result (*clone)(const Ntk&))
 }
 
 /**
+ * @brief Overrides the inherited pickle support, which would restore a view without constructing its own members.
+ */
+template <typename View, typename Base>
+void refuse_pickling(nanobind::class_<View, Base>& cls)
+{
+    namespace nb = nanobind;
+
+    static constexpr const char* message =
+        "network views cannot be pickled; pickle a copy in the base network type instead";
+    cls.def(
+           "__getstate__", [](const View&) -> nb::tuple { throw nb::value_error(message); },
+           R"pb(Network views cannot be pickled.)pb", nb::sig("def __getstate__(self) -> NoReturn"))
+        .def(
+            "__setstate__", [](View&, const nb::object&) -> void { throw nb::value_error(message); }, nb::arg("state"),
+            R"pb(Network views cannot be restored from pickle state.)pb",
+            nb::sig("def __setstate__(self, state: object) -> NoReturn"));
+}
+
+/**
  * @brief Binds the structural interface that all network types share.
  */
 template <typename Ntk>
@@ -247,19 +304,8 @@ void bind_structure(nanobind::class_<Ntk>& cls, const std::string& network_name)
              R"pb(Returns the node for an index.)pb")
         .def("pi_at", checked_at(&Ntk::pi_at, &Ntk::num_pis), nb::arg("index"),
              R"pb(Returns the primary input node at ``index``.)pb")
-        .def(
-            "po_index",
-            [](const Ntk& ntk, const Signal& s)
-            {
-                check_arg(ntk, s);
-                const auto index = ntk.po_index(s);
-                if (index >= ntk.num_pos())
-                {
-                    throw nb::value_error("signal does not drive a primary output");
-                }
-                return index;
-            },
-            nb::arg("s"), R"pb(Returns the first primary-output position driven by a signal.)pb")
+        .def("po_index", checked_index(&Ntk::po_index, &Ntk::num_pos, "signal does not drive a primary output"),
+             nb::arg("s"), R"pb(Returns the first primary-output position driven by a signal.)pb")
         .def("po_at", checked_at(&Ntk::po_at, &Ntk::num_pos), nb::arg("index"),
              R"pb(Returns the primary output signal at ``index``.)pb")
         .def("get_constant", &Ntk::get_constant, nb::arg("value"),
@@ -382,6 +428,7 @@ void bind_views(nanobind::module_& m, const std::string& network_name)
             },
             R"pb(Returns a developer-friendly string representation.)pb");
     bind_copies(named, &clone_network<NamedNtk>);
+    refuse_pickling(named);
 
     using DepthNtk = depth_network<Ntk>;
     nb::class_<DepthNtk, Ntk> depth(m, fmt::format("Depth{}", network_name).c_str(),
@@ -407,6 +454,7 @@ void bind_views(nanobind::module_& m, const std::string& network_name)
             },
             R"pb(Returns a developer-friendly string representation.)pb");
     bind_copies(depth, &clone_view<DepthNtk>);
+    refuse_pickling(depth);
 
     using FanoutNtk = mockturtle::fanout_view<Ntk>;
     nb::class_<FanoutNtk, Ntk> fanout(m, fmt::format("Fanout{}", network_name).c_str(),
@@ -441,6 +489,7 @@ void bind_views(nanobind::module_& m, const std::string& network_name)
             },
             nb::arg("n"), R"pb(Returns the gate fanouts of node ``n``; primary outputs are excluded.)pb");
     bind_copies(fanout, &clone_view<FanoutNtk>);
+    refuse_pickling(fanout);
 }
 
 }  // namespace aigverse::detail
