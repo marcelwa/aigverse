@@ -8,6 +8,8 @@
 #     prek install
 #
 
+minimum_prek_version: "0.6.0"
+
 ci:
   autoupdate_commit_msg: "⬆️ Bump pre-commit hooks"
   autofix_commit_msg: "🎨 Incorporated pre-commit fixes"
@@ -47,10 +49,12 @@ repos:
         priority: 0
       - id: end-of-file-fixer
         priority: 1
+        stage_fixed: true
       - id: mixed-line-ending
         priority: 1
       - id: trailing-whitespace
         priority: 1
+        stage_fixed: true
 
   # Handle unwanted unicode characters
   - repo: https://github.com/sirosen/texthooks
@@ -91,7 +95,7 @@ repos:
 
   # clang-format the C++ part of the code base
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v23.1.5
+    rev: v23.1.8
     hooks:
       - id: clang-format
         types_or: [c++, c]
@@ -100,14 +104,14 @@ repos:
 
   # Ensure uv lock file is up-to-date
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.13
+    rev: 0.14.0
     hooks:
       - id: uv-lock
         priority: 0
 
   # Python linting using ruff
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.8
     hooks:
       - id: ruff-format
         priority: 1
@@ -117,7 +121,7 @@ repos:
 
   # Check Python types with ty
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v1.2.0
+    rev: v1.5.0
     hooks:
       - id: ty
         args: [--only-dev]
@@ -145,7 +149,7 @@ repos:
 
   # Format configuration files with prettier
   - repo: https://github.com/rbubley/mirrors-prettier
-    rev: v3.10.2
+    rev: v3.10.3
     hooks:
       - id: prettier
         types_or: [yaml, markdown, html, css, scss, javascript, json]
@@ -153,7 +157,7 @@ repos:
 
   # Format the pyproject.toml file
   - repo: https://github.com/tox-dev/pyproject-fmt
-    rev: v2.31.4
+    rev: v2.31.6
     hooks:
       - id: pyproject-fmt
         priority: 1
@@ -174,7 +178,7 @@ repos:
 
   # Check the pyproject.toml file
   - repo: https://github.com/henryiii/validate-pyproject-schema-store
-    rev: 2026.12.06
+    rev: 2026.12.19
     hooks:
       - id: validate-pyproject
         priority: 0
