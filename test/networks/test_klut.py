@@ -232,7 +232,6 @@ def test_fanout_lists() -> None:
     trailing = original.create_pi()
     for driver in (gate, trailing, 0):
         original.create_po(driver)
-    view.update_fanout()
     assert view.fanouts(a) == original.fanouts(a) == [repeated, gate]
     assert [view.fanouts(n) for n in (repeated, gate, trailing, 0)] == [[], [], [], []]
     del view

@@ -68,7 +68,7 @@ assert named.num_pos == 1
 
 View constructors share storage with their argument; `clone()`, `copy.copy()`, and `copy.deepcopy()` return
 independent networks. After adding outputs through another alias, call `update_levels()` to refresh the depth and
-critical paths. `update_fanout()` rebuilds fanout lists, which exclude primary outputs.
+critical paths. Fanout lists exclude primary outputs.
 
 ## BLIF import and export
 
