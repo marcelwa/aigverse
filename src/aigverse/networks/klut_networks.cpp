@@ -68,21 +68,8 @@ Raises:
         .def("node_function", detail::checked(&klut::node_function), nb::arg("n"),
              R"pb(Returns an independent copy of the node's local truth table.)pb")
         .def("create_lt", comparison_gate("0100"), nb::arg("a"), nb::arg("b"), R"pb(Creates a LUT computing a < b.)pb")
-        .def("create_le", comparison_gate("1101"), nb::arg("a"), nb::arg("b"), R"pb(Creates a LUT computing a <= b.)pb")
-        .def("is_function", detail::checked(&klut::is_function), nb::arg("n"),
-             R"pb(Returns whether the node is a LUT gate.)pb")
-        .def(
-            "constant_value",
-            [](const klut& ntk, const uint64_t n)
-            {
-                detail::check_node(ntk, n);
-                if (!ntk.is_constant(n))
-                {
-                    throw nb::value_error("node is not a constant");
-                }
-                return ntk.constant_value(n);
-            },
-            nb::arg("n"), R"pb(Returns the Boolean value of a constant node.)pb");
+        .def("create_le", comparison_gate("1101"), nb::arg("a"), nb::arg("b"),
+             R"pb(Creates a LUT computing a <= b.)pb");
     detail::bind_structure(network, "Klut");
     detail::bind_views<klut>(m, "Klut");
 }

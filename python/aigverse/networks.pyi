@@ -936,12 +936,6 @@ class Klut:
     def create_le(self, a: int, b: int) -> int:
         """Creates a LUT computing a <= b."""
 
-    def is_function(self, n: int) -> bool:
-        """Returns whether the node is a LUT gate."""
-
-    def constant_value(self, n: int) -> bool:
-        """Returns the Boolean value of a constant node."""
-
     def clone(self) -> Klut:
         """Creates an independent copy."""
 

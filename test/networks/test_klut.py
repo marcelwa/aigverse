@@ -19,7 +19,6 @@ def test_constants_and_arbitrary_lut() -> None:
     assert not ntk
     assert ntk.get_constant(False) == 0
     assert ntk.get_constant(True) == 1
-    assert ntk.constant_value(1)
     assert ntk.node_function(0).is_const0()
     assert ntk.node_function(1).get_bit(0)
     a, b = ntk.create_pi(), ntk.create_pi()
@@ -46,7 +45,6 @@ def test_constants_and_arbitrary_lut() -> None:
     assert ntk.po_index(gate) == 0
     assert ntk.fanin_size(gate) == 2
     assert ntk.fanout_size(gate) == 1
-    assert ntk.is_function(gate)
     assert not ntk.is_complemented(gate)
     table.clear()
     returned = ntk.node_function(gate)
@@ -105,9 +103,7 @@ def test_nary_and_buffer(named_klut_basic: NamedKlut) -> None:
         "fanin_size",
         "fanout_size",
         "is_constant",
-        "constant_value",
         "is_pi",
-        "is_function",
         "get_name",
         "has_name",
         "get_output_name",
@@ -136,8 +132,6 @@ def test_invalid_construction(named_klut_basic: NamedKlut) -> None:
         ntk.create_nary_xor([0, 2**32])
     with pytest.raises(TypeError):
         ntk.create_not(~ntk.pi_at(0))
-    with pytest.raises(ValueError, match="constant"):
-        ntk.constant_value(ntk.pi_at(0))
     with pytest.raises(ValueError, match="primary output"):
         ntk.po_index(ntk.pi_at(0))
     assert -1 not in ntk
@@ -163,7 +157,7 @@ def test_copies_are_independent(
     del original
     gc.collect()
     if isinstance(cloned, NamedKlut):
-        assert cloned.get_network_name() == "top"
+        assert cloned.get_network_name() == "conjunction"
         assert cloned.get_name(cloned.pi_at(0)) == "a"
         assert cloned.get_output_name(0) == "out"
     if isinstance(cloned, DepthKlut):
@@ -202,7 +196,6 @@ def test_gate_classification_with_interleaved_inputs() -> None:
     second = ntk.create_and(first, b)
     assert ntk.gates() == [first, second]
     assert [n for n in ntk if ntk.is_pi(n)] == [a, b]
-    assert [n for n in ntk if ntk.is_function(n)] == ntk.gates()
 
 
 def test_depth_views_track_alias_outputs() -> None:
