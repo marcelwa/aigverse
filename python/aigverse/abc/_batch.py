@@ -101,6 +101,36 @@ def run_many(
     networks: Iterable[Aig | Klut],
     commands: str | Command | Sequence[str | Command],
     *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: Literal[False] = False,
+) -> list[Aig]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[Aig | Klut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: bool,
+) -> list[Aig] | list[Aig | AbcError]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[Aig | Klut],
+    commands: str | Command | Sequence[str | Command],
+    *,
     output_type: Literal["klut"],
     jobs: int | None = ...,
     timeout: float | None = ...,
@@ -124,21 +154,6 @@ def run_many(
     binary: str | os.PathLike[str] | None = ...,
     return_exceptions: bool,
 ) -> list[Klut] | list[Klut | AbcError]: ...
-
-
-@overload
-def run_many(
-    networks: Iterable[Aig | Klut],
-    commands: str | Command | Sequence[str | Command],
-    *,
-    output_type: Literal["aig", "klut"] = "aig",
-    jobs: int | None = ...,
-    timeout: float | None = ...,
-    use_init_file: bool = ...,
-    gia: bool = ...,
-    binary: str | os.PathLike[str] | None = ...,
-    return_exceptions: bool = False,
-) -> list[Aig | Klut] | list[Aig | Klut | AbcError]: ...
 
 
 def run_many(

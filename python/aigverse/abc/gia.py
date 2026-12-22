@@ -1358,19 +1358,6 @@ def run_script(
 ) -> Klut: ...
 
 
-@overload
-def run_script(
-    ntk: Aig | Klut,
-    commands: str | Command | Sequence[str | Command],
-    *,
-    output_type: Literal["aig", "klut"],
-    timeout: float | None = ...,
-    use_init_file: bool = ...,
-    verbose: bool = ...,
-    binary: str | os.PathLike[str] | None = ...,
-) -> Aig | Klut: ...
-
-
 def run_script(
     ntk: Aig | Klut,
     commands: str | Command | Sequence[str | Command],
@@ -1472,6 +1459,34 @@ def run_many(
     networks: Iterable[Aig | Klut],
     commands: str | Command | Sequence[str | Command],
     *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: Literal[False] = False,
+) -> list[Aig]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[Aig | Klut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: bool,
+) -> list[Aig] | list[Aig | AbcError]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[Aig | Klut],
+    commands: str | Command | Sequence[str | Command],
+    *,
     output_type: Literal["klut"],
     jobs: int | None = ...,
     timeout: float | None = ...,
@@ -1495,20 +1510,6 @@ def run_many(
 ) -> list[Klut] | list[Klut | AbcError]: ...
 
 
-@overload
-def run_many(
-    networks: Iterable[Aig | Klut],
-    commands: str | Command | Sequence[str | Command],
-    *,
-    output_type: Literal["aig", "klut"] = "aig",
-    jobs: int | None = ...,
-    timeout: float | None = ...,
-    use_init_file: bool = ...,
-    binary: str | os.PathLike[str] | None = ...,
-    return_exceptions: bool = False,
-) -> list[Aig | Klut] | list[Aig | Klut | AbcError]: ...
-
-
 def run_many(
     networks: Iterable[Aig | Klut],
     commands: str | Command | Sequence[str | Command],
@@ -1519,7 +1520,7 @@ def run_many(
     use_init_file: bool = False,
     binary: str | os.PathLike[str] | None = None,
     return_exceptions: bool = False,
-) -> list[Aig | Klut] | list[Aig | Klut | AbcError]:
+) -> Sequence[Aig | Klut | AbcError]:
     """Runs arbitrary ``&``-space commands over many networks, in parallel.
 
     The GIA counterpart of :func:`~aigverse.abc.run_many`: every network is

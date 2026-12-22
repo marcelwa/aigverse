@@ -473,20 +473,6 @@ def run_script(
 ) -> Klut: ...
 
 
-@overload
-def run_script(
-    ntk: Aig | Klut,
-    commands: str | Command | Sequence[str | Command],
-    *,
-    output_type: Literal["aig", "klut"],
-    timeout: float | None = ...,
-    use_init_file: bool = ...,
-    gia: bool = ...,
-    verbose: bool = ...,
-    binary: str | os.PathLike[str] | None = ...,
-) -> Aig | Klut: ...
-
-
 def run_script(
     ntk: Aig | Klut,
     commands: str | Command | Sequence[str | Command],
