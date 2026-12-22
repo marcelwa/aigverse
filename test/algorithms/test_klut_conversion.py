@@ -14,7 +14,7 @@ def test_conversion_preserves_named_interface(named_klut_basic: NamedKlut) -> No
     converted = convert_klut_to_aig(named_klut_basic)
 
     assert isinstance(converted, NamedAig)
-    assert converted.get_network_name() == "top"
+    assert converted.get_network_name() == "conjunction"
     assert converted.get_name(converted.make_signal(converted.pi_at(0))) == "a"
     assert converted.get_output_name(0) == "out"
     assert simulate(converted) == simulate(named_klut_basic)
@@ -22,17 +22,20 @@ def test_conversion_preserves_named_interface(named_klut_basic: NamedKlut) -> No
     assert named_klut_basic.num_pis == 2
 
 
-def test_conversion_keeps_input_names_of_reduced_gates() -> None:
+@pytest.mark.parametrize("name", ["a", ""])
+def test_conversion_keeps_input_names_of_reduced_gates(name: str) -> None:
     """Test that a gate reducing to a wire does not rename the input it forwards."""
     ntk = NamedKlut()
-    a = ntk.create_pi("a")
+    a = ntk.create_pi(name)
     double_inversion = ntk.create_not(ntk.create_not(a))
     ntk.set_name(double_inversion, "alias")
     ntk.create_po(double_inversion, "out")
 
     converted = convert_klut_to_aig(ntk)
 
-    assert converted.get_name(converted.make_signal(converted.pi_at(0))) == "a"
+    signal = converted.make_signal(converted.pi_at(0))
+    assert converted.has_name(signal) == bool(name)
+    assert not name or converted.get_name(signal) == name
     assert converted.get_output_name(0) == "out"
 
 

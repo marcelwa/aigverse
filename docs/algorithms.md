@@ -324,7 +324,7 @@ Choose the mapping engine with `algorithm`:
 
 `cut_size` ranges from 2 to 16 (default 6). `cut_limit` counts retained nontrivial cuts per node, at most 31 for
 heuristic and 24 otherwise. With the heuristic engine, `area_oriented_mapping=True` minimizes area regardless of depth,
-and `required_delay` trades depth for area up to a bound. SAT modes take `conflict_limit` per solve, and `sat_windowed`
+and `required_delay` trades depth for area up to a target depth. SAT modes take `conflict_limit` per solve, and `sat_windowed`
 takes `window_size` in original AIG gates. Truth tables grow exponentially with `cut_size`. See {py:func}`~aigverse.algorithms.lut_mapping` for every control.
 
 The [native mapping documentation](https://mockturtle.readthedocs.io/en/latest/algorithms/lut_mapping.html),
