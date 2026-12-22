@@ -208,7 +208,8 @@ void bind_network(nanobind::module_& m, const std::string& network_name)  // NOL
                 .c_str());
     bind_structure(network, network_name);
     network
-        .def("pi_index", checked(&Ntk::pi_index), nb::arg("n"), R"pb(Returns the primary-input position of a node.)pb")
+        .def("pi_index", checked_input_index(&Ntk::pi_index, &Ntk::is_pi, "node is not a primary input"), nb::arg("n"),
+             R"pb(Returns the primary-input position of a node.)pb")
         .def("create_nor", checked(&Ntk::create_nor), nb::arg("a"), nb::arg("b"), R"pb(Creates a NOR.)pb")
         .def("create_xnor", checked(&Ntk::create_xnor), nb::arg("a"), nb::arg("b"), R"pb(Creates an XNOR.)pb")
         .def("create_lt", checked(&Ntk::create_lt), nb::arg("a"), nb::arg("b"),
@@ -361,7 +362,7 @@ Raises:
             },
             R"pb(Returns pickle state as an index-list tuple.
 
-Preserves only combinational structure and does not capture augmented view metadata.)pb");
+Preserves only combinational structure.)pb");
     bind_views<Ntk>(m, network_name);
 
     using NtkCut = mockturtle::cut_view<Ntk>;
@@ -385,6 +386,8 @@ Note:
             "__init__",
             [clear_visited](NtkCut* self, const Ntk& ntk, const std::vector<Node>& leaves, const Signal& root)
             {
+                check_arg(ntk, leaves);
+                check_arg(ntk, root);
                 clear_visited(ntk);
                 new (self) NtkCut(ntk, leaves, root);
             },
@@ -399,6 +402,8 @@ Args:
             "__init__",
             [clear_visited](NtkCut* self, const Ntk& ntk, const std::vector<Signal>& leaves, const Signal& root)
             {
+                check_arg(ntk, leaves);
+                check_arg(ntk, root);
                 clear_visited(ntk);
                 new (self) NtkCut(ntk, leaves, root);
             },
@@ -445,9 +450,8 @@ Args:
         .def(
             "node_to_index", [](const NtkCut& ntk, const Node& n) { return ntk.node_to_index(n); }, nb::arg("n"),
             R"pb(Returns the integer index of a node.)pb")
-        .def(
-            "index_to_node", [](const NtkCut& ntk, const uint32_t index) { return ntk.index_to_node(index); },
-            nb::arg("index"), R"pb(Returns the node for an index.)pb")
+        .def("index_to_node", checked_at(&NtkCut::index_to_node, &NtkCut::size), nb::arg("index"),
+             R"pb(Returns the node for an index.)pb")
         .def(
             "to_index_list",
             [](const NtkCut& ntk)
@@ -484,8 +488,11 @@ Returns:
 
     using SequentialNtk = mockturtle::sequential<Ntk>;
     // num_registers() asserts that ROs and RIs are paired, which does not hold while registers are built.
-    const auto                     num_ros = [](const SequentialNtk& ntk) { return ntk.num_cis() - ntk.num_pis(); };
-    const auto                     num_ris = [](const SequentialNtk& ntk) { return ntk.num_cos() - ntk.num_pos(); };
+    const auto num_ros = [](const SequentialNtk& ntk) { return ntk.num_cis() - ntk.num_pis(); };
+    const auto num_ris = [](const SequentialNtk& ntk) { return ntk.num_cos() - ntk.num_pos(); };
+    const auto ro_index =
+        checked_input_index(&SequentialNtk::ro_index, &SequentialNtk::is_ro, "node is not a register output");
+    const auto ri_index = checked_index(&SequentialNtk::ri_index, num_ris, "signal does not drive a register input");
     nb::class_<SequentialNtk, Ntk> sequential(m, fmt::format("Sequential{}", network_name).c_str(),
                                               R"pb(Represents a sequential network with register interfaces.)pb");
     bind_copies(
@@ -531,13 +538,47 @@ Returns:
              R"pb(Sets metadata for register ``index``.)pb")
         .def("register_at", checked_at(&SequentialNtk::register_at, num_ros), nb::arg("index"),
              R"pb(Returns metadata for register ``index``.)pb")
-        .def("pi_index", checked(&SequentialNtk::pi_index), nb::arg("n"), R"pb(Returns PI index of node ``n``.)pb")
-        .def("ci_index", checked(&SequentialNtk::ci_index), nb::arg("n"), R"pb(Returns CI index of node ``n``.)pb")
-        .def("co_index", &SequentialNtk::co_index, nb::arg("s"), R"pb(Returns CO index of signal ``s``.)pb")
-        .def("ro_index", checked(&SequentialNtk::ro_index), nb::arg("n"), R"pb(Returns RO index of node ``n``.)pb")
-        .def("ri_index", &SequentialNtk::ri_index, nb::arg("s"), R"pb(Returns RI index of signal ``s``.)pb")
-        .def("ro_to_ri", &SequentialNtk::ro_to_ri, nb::arg("s"), R"pb(Maps a register output signal to its input.)pb")
-        .def("ri_to_ro", &SequentialNtk::ri_to_ro, nb::arg("s"), R"pb(Maps a register input signal to its output.)pb")
+        .def("pi_index",
+             checked_input_index(&SequentialNtk::pi_index, &SequentialNtk::is_pi, "node is not a primary input"),
+             nb::arg("n"), R"pb(Returns PI index of node ``n``.)pb")
+        // The inherited lookup covers register inputs as well.
+        .def("po_index",
+             checked_index<SequentialNtk>(&SequentialNtk::po_index, &SequentialNtk::num_pos,
+                                          "signal does not drive a primary output"),
+             nb::arg("s"), R"pb(Returns the first PO index driven by signal ``s``.)pb")
+        .def("ci_index",
+             checked_input_index(&SequentialNtk::ci_index, &SequentialNtk::is_ci, "node is not a combinational input"),
+             nb::arg("n"), R"pb(Returns CI index of node ``n``.)pb")
+        .def("co_index",
+             checked_index(&SequentialNtk::co_index, &SequentialNtk::num_cos,
+                           "signal does not drive a combinational output"),
+             nb::arg("s"), R"pb(Returns CO index of signal ``s``.)pb")
+        .def("ro_index", ro_index, nb::arg("n"), R"pb(Returns RO index of node ``n``.)pb")
+        .def("ri_index", ri_index, nb::arg("s"), R"pb(Returns RI index of signal ``s``.)pb")
+        .def(
+            "ro_to_ri",
+            [ro_index, num_ris](const SequentialNtk& ntk, const Signal& s)
+            {
+                const auto index = ro_index(ntk, ntk.get_node(s));
+                if (index >= num_ris(ntk))
+                {
+                    throw nb::value_error("register output has no register input");
+                }
+                return ntk.ri_at(index);
+            },
+            nb::arg("s"), R"pb(Maps a register output signal to its input.)pb")
+        .def(
+            "ri_to_ro",
+            [ri_index, num_ros](const SequentialNtk& ntk, const Signal& s)
+            {
+                const auto index = ri_index(ntk, s);
+                if (index >= num_ros(ntk))
+                {
+                    throw nb::value_error("register input has no register output");
+                }
+                return ntk.ro_at(index);
+            },
+            nb::arg("s"), R"pb(Maps a register input signal to its output.)pb")
         .def(
             "to_index_list",
             [network_name](const SequentialNtk&) -> aigverse::aig_index_list

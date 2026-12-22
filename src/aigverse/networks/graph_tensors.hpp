@@ -384,12 +384,12 @@ nanobind::dict to_graph_tensors(const Ntk& ntk, const node_tensor_encoding node_
     // storage treatment as the edge buffers.
     owned_buffer<float> node_attr{node_count * node_dim};
 
-    // The view's node maps refer to the network it is built from.
-    const auto                                snapshot = isolate(ntk);
+    // The view's node maps refer to the network it is built from, so the snapshot must outlive the view.
+    std::optional<Ntk>                        snapshot{};
     std::optional<detail::depth_network<Ntk>> depth_ntk{};
     if (levels)
     {
-        depth_ntk.emplace(snapshot);
+        depth_ntk.emplace(snapshot.emplace(isolate(ntk)));
     }
 
     const auto* simulated_nodes = node_tts ? &node_truth_tables.value() : nullptr;
