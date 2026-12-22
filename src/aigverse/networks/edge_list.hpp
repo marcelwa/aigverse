@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <tuple>
 #include <vector>
 
@@ -138,10 +139,11 @@ struct edge_list
  * @param regular_weight Weight assigned to non-inverted edges.
  * @param inverted_weight Weight assigned to inverted edges.
  * @return Edge list representation of the network.
+ * @throws std::invalid_argument If a register input has no register output.
  */
 template <typename Ntk>
 [[nodiscard]] edge_list<typename Ntk::base_type> to_edge_list(const Ntk& ntk, const int64_t regular_weight = 0,
-                                                              const int64_t inverted_weight = 1) noexcept
+                                                              const int64_t inverted_weight = 1)
 {
     auto el = edge_list<typename Ntk::base_type>(ntk);
 
@@ -150,9 +152,15 @@ template <typename Ntk>
         (static_cast<std::size_t>(Ntk::max_fanin_size) * static_cast<std::size_t>(ntk.num_gates())) +
         static_cast<std::size_t>(ntk.num_pos());
 
-    if constexpr (mockturtle::has_foreach_ri_v<Ntk> && mockturtle::has_ri_to_ro_v<Ntk>)
+    if constexpr (mockturtle::has_foreach_ri_v<Ntk> && mockturtle::has_ro_at_v<Ntk>)
     {
-        edge_count += static_cast<std::size_t>(ntk.num_registers());
+        // num_registers() asserts that ROs and RIs are paired, which does not hold while registers are built.
+        const auto num_ris = ntk.num_cos() - ntk.num_pos();
+        if (num_ris > ntk.num_cis() - ntk.num_pis())
+        {
+            throw std::invalid_argument("register input has no register output");
+        }
+        edge_count += static_cast<std::size_t>(num_ris);
     }
 
     el.edges.reserve(edge_count);
@@ -179,13 +187,13 @@ template <typename Ntk>
         });
 
     // register connections (RI to RO)
-    if constexpr (mockturtle::has_foreach_ri_v<Ntk> && mockturtle::has_ri_to_ro_v<Ntk>)
+    if constexpr (mockturtle::has_foreach_ri_v<Ntk> && mockturtle::has_ro_at_v<Ntk>)
     {
         ntk.foreach_ri(
-            [&ntk, regular_weight, inverted_weight, &el](const auto& ri)
+            [&ntk, regular_weight, inverted_weight, &el](const auto& ri, const auto index)
             {
-                // add the feedback loop edge from the driving node to the register output
-                el.edges.emplace_back(ntk.node_to_index(ntk.get_node(ri)), ntk.node_to_index(ntk.ri_to_ro(ri)),
+                // RIs and ROs are paired by position; ri_to_ro() cannot tell apart RIs driven by the same signal
+                el.edges.emplace_back(ntk.node_to_index(ntk.get_node(ri)), ntk.node_to_index(ntk.ro_at(index)),
                                       ntk.is_complemented(ri) ? inverted_weight : regular_weight);
             });
     }
