@@ -25,6 +25,7 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Keep the names of partially named AIGs in ABC's GIA store ([#591]) ([**@marcelwa**])
 - 🐛 Reject non-integer and above-`INT_MAX` numeric options in every ABC wrapper instead of passing them to
   ABC ([#591]) ([**@marcelwa**])
 - 🐛 Reject truth-table simulation of networks with 32 or more primary inputs with a `ValueError` ([#590])
