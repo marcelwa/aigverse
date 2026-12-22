@@ -120,7 +120,7 @@ def write_dot(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[st
     """
 
 def read_blif_into_klut(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedKlut:
-    """Reads a flat combinational BLIF model into a NamedKlut.
+    """Reads the first flat combinational model of a BLIF file into a NamedKlut.
 
     Nonempty covers expand to dense truth tables whose memory grows exponentially with fanin count.
 
@@ -131,8 +131,8 @@ def read_blif_into_klut(filename: str | bytes | os.PathLike[str | bytes]) -> aig
         The parsed network with primary-input and primary-output names and order preserved.
 
     Raises:
-        RuntimeError: If the file is malformed, has missing drivers, or uses unsupported
-            directives such as latches or hierarchy.
+        RuntimeError: If the file is malformed, has missing drivers, or uses unsupported directives such as hierarchy.
+        ValueError: If the model has latches or a cover with more than 32 inputs.
     """
 
 def write_blif(ntk: aigverse.networks.Klut, filename: str | bytes | os.PathLike[str | bytes]) -> None:
