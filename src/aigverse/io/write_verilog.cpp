@@ -2,6 +2,7 @@
 // Created by marcel on 03.09.25.
 //
 
+#include "aigverse/clone.hpp"
 #include "aigverse/types.hpp"
 
 #include <mockturtle/io/write_verilog.hpp>
@@ -21,19 +22,10 @@ void write_verilog(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
 {
     namespace nb = nanobind;  // NOLINT(misc-unused-alias-decls)
 
-    // The topo_view writes shared traversal state; retain the GIL or clone when there is no GIL to protect it.
+    // Builds a view on shared storage, so it retains the GIL.
     m.def(
-        "write_verilog",
-        [](const Ntk& ntk, const std::filesystem::path& filename)
-        {
-#ifdef NB_FREE_THREADED
-            const auto snapshot = ntk.clone();
-#else
-            const auto& snapshot = ntk;
-#endif
-            mockturtle::write_verilog(snapshot, filename.string());
-        },
-        nb::arg("ntk"), nb::arg("filename"),
+        "write_verilog", [](const Ntk& ntk, const std::filesystem::path& filename)
+        { mockturtle::write_verilog(isolate(ntk), filename.string()); }, nb::arg("ntk"), nb::arg("filename"),
         R"pb(Writes a logic network to a Verilog netlist.
 
     Args:

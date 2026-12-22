@@ -1,10 +1,11 @@
+#include "aigverse/clone.hpp"
 #include "aigverse/types.hpp"
-
-#include "transform_helpers.hpp"
 
 #include <mockturtle/algorithms/klut_to_graph.hpp>
 #include <mockturtle/utils/name_utils.hpp>
 #include <nanobind/nanobind.h>
+
+#include <type_traits>
 
 namespace aigverse
 {
@@ -17,10 +18,15 @@ void bind_conversion(nanobind::module_& m)
         "convert_klut_to_aig",
         [](const Ntk& ntk) -> Result
         {
-            const auto                         snapshot = detail::snapshot_network(ntk);
+            const auto                         snapshot = clone_network(ntk);
             const nanobind::gil_scoped_release release{};
             auto                               result = mockturtle::convert_klut_to_graph<Result>(snapshot);
-            mockturtle::restore_network_name(snapshot, result);
+            if constexpr (std::is_same_v<Result, named_aig>)
+            {
+                // A gate that reduces to a primary input overwrites its name during the conversion.
+                mockturtle::restore_pio_names_by_order(snapshot, result);
+                mockturtle::restore_network_name(snapshot, result);
+            }
             return result;
         },
         nanobind::arg("ntk"),

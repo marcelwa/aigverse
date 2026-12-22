@@ -2,18 +2,17 @@
 // Created by marcel on 03.09.25.
 //
 
+#include "aigverse/clone.hpp"
 #include "aigverse/networks/edge_list.hpp"
 #include "aigverse/networks/graph_tensors.hpp"
 #include "aigverse/networks/index_list.hpp"
+#include "aigverse/networks/network_bindings.hpp"
 #include "aigverse/types.hpp"
 
 #include <fmt/format.h>
 #include <mockturtle/networks/sequential.hpp>
 #include <mockturtle/traits.hpp>
 #include <mockturtle/views/cut_view.hpp>
-#include <mockturtle/views/depth_view.hpp>
-#include <mockturtle/views/fanout_view.hpp>
-#include <mockturtle/views/names_view.hpp>
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/optional.h>  // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/pair.h>      // NOLINT(misc-include-cleaner)
@@ -23,11 +22,12 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -61,146 +61,9 @@ constexpr T* construct_at(T* p, Args&&... args) noexcept(std::is_nothrow_constru
     ::new (static_cast<void*>(p)) T(std::forward<Args>(args)...);
     return p;
 }
-/**
- * @brief Collects all nodes in the network.
- *
- * @tparam Ntk Network type.
- * @param ntk Network instance.
- * @return Vector of all nodes in the network.
- */
-template <typename Ntk>
-std::vector<mockturtle::node<Ntk>> collect_nodes(const Ntk& ntk)
-{
-    std::vector<mockturtle::node<Ntk>> nodes;
-    nodes.reserve(ntk.size());
-    ntk.foreach_node([&nodes](const auto& n) { nodes.push_back(n); });
-    return nodes;
-}
-/**
- * @brief Creates a Python iterator over the nodes of the network.
- *
- * @tparam Ntk Network type.
- * @param ntk Network instance.
- * @return Python iterator over the nodes of the network.
- */
-template <typename Ntk>
-nanobind::object make_node_iterator(const Ntk& ntk)
-{
-    namespace nb = nanobind;
-
-    return nb::module_::import_("builtins").attr("iter")(nb::cast(collect_nodes(ntk)));
-}
-/**
- * @brief Checks if the network contains a specific node.
- *
- * @tparam Ntk Network type.
- * @param ntk Network instance.
- * @param value Node to check for.
- * @return `true` if the node is in the network, `false` otherwise.
- */
-template <typename Ntk>
-bool contains_node(const Ntk& ntk, const nanobind::object& value)
-{
-    namespace nb = nanobind;
-
-    if (!nb::isinstance<nb::int_>(value))
-    {
-        return false;
-    }
-
-    const auto node_index = nb::cast<int64_t>(value);
-    return node_index >= 0 && static_cast<uint64_t>(node_index) < static_cast<uint64_t>(ntk.size());
-}
-
-/**
- * @brief Validates that a node id refers to an existing node in the network.
- *
- * Several native network/view methods index per-node storage directly by node id without any bounds checking of
- * their own (only debug-only asserts), which is undefined behavior for out-of-range ids. This guard turns such
- * calls into a well-defined Python exception instead. It compares the full handle because `node_to_index()`
- * narrows it to `uint32_t`.
- *
- * @tparam NetworkOrView Network or network-view type exposing `size()`.
- * @tparam NodeType Integer node handle type.
- * @param ntk Network or view instance.
- * @param n Node id to validate.
- * @throws nanobind::index_error If `n` is not a valid node id for `ntk`.
- */
-template <typename NetworkOrView, typename NodeType>
-void check_node(const NetworkOrView& ntk, const NodeType& n)
-{
-    namespace nb = nanobind;
-
-    if (static_cast<uint64_t>(n) >= static_cast<uint64_t>(ntk.size()))
-    {
-        throw nb::index_error("node index out of range");
-    }
-}
-
-template <typename Ntk>
-void check_arg(const Ntk& ntk, const mockturtle::signal<Ntk>& s)
-{
-    check_node(ntk, ntk.get_node(s));
-}
-
-template <typename Ntk>
-void check_arg(const Ntk& ntk, const std::vector<mockturtle::signal<Ntk>>& fs)
-{
-    for (const auto& f : fs)
-    {
-        check_arg(ntk, f);
-    }
-}
-
-template <typename Ntk>
-void check_arg(const Ntk& /*ntk*/, const std::string& /*name*/)
-{}
-
-/**
- * @brief Wraps a member function so that its signal arguments are validated before the call.
- */
-template <typename Ntk, typename Result, typename... Args>
-auto checked(Result (Ntk::*fn)(Args...))
-{
-    return [fn](Ntk& ntk, Args... args)
-    {
-        (check_arg(ntk, args), ...);
-        return (ntk.*fn)(args...);
-    };
-}
-
-/**
- * @brief Wraps an indexed accessor so that its index is validated against `count(ntk)` before the call.
- */
-template <typename Ntk, typename Result, typename Count, typename... Rest>
-auto checked_at(Result (Ntk::*at)(uint32_t, Rest...) const, Count count)
-{
-    return [at, count](const Ntk& ntk, const uint32_t index, Rest... rest)
-    {
-        if (index >= std::invoke(count, ntk))
-        {
-            throw nanobind::index_error("index out of range");
-        }
-        return (ntk.*at)(index, rest...);
-    };
-}
-
-template <typename Ntk, typename Count>
-auto checked_at(void (Ntk::*at)(uint32_t, mockturtle::register_t), Count count)
-{
-    return [at, count](Ntk& ntk, const uint32_t index, const mockturtle::register_t& reg)
-    {
-        if (index >= std::invoke(count, ntk))
-        {
-            throw nanobind::index_error("index out of range");
-        }
-        (ntk.*at)(index, reg);
-    };
-}
-
 }  // namespace
 
-void bind_tensor_encodings(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
+void bind_tensor_encodings(const nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
 {
     namespace nb = nanobind;
 
@@ -329,8 +192,8 @@ void bind_network(nanobind::module_& m, const std::string& network_name)  // NOL
     Returns:
         A phase-adjusted signal.)pb");
 
-    nb::class_<Ntk>(m, network_name.c_str(), network_class_doc.c_str())
-        .def(nb::init<>(), network_init_doc.c_str())
+    nb::class_<Ntk> network(m, network_name.c_str(), network_class_doc.c_str());
+    network.def(nb::init<>(), network_init_doc.c_str())
         .def(
             "__init__", [](Ntk* self, const Ntk& ntk) { new (self) Ntk(ntk.clone()); }, nb::arg("ntk"),
             fmt::format(R"pb(Creates an independent copy of an existing {0} network.
@@ -342,70 +205,16 @@ void bind_network(nanobind::module_& m, const std::string& network_name)  // NOL
     Args:
         ntk: The network to copy.)pb",
                         all_caps_network_name, network_name)
-                .c_str())
-        .def("clone", &Ntk::clone, R"pb(Creates a structural copy of the network.)pb")
-        .def_prop_ro("size", &Ntk::size, R"pb(Number of nodes in the network.)pb")
-        .def_prop_ro("num_gates", &Ntk::num_gates, R"pb(Number of logic gates in the network.)pb")
-        .def_prop_ro("num_pis", &Ntk::num_pis, R"pb(Number of primary inputs.)pb")
-        .def_prop_ro("num_pos", &Ntk::num_pos, R"pb(Number of primary outputs.)pb")
-        .def("get_node", &Ntk::get_node, nb::arg("s"), R"pb(Returns the node referenced by a signal.)pb")
-        .def(
-            "make_signal",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.make_signal(n);
-            },
-            nb::arg("n"), R"pb(Creates a signal from a node.)pb")
-        .def("is_complemented", &Ntk::is_complemented, nb::arg("s"), R"pb(Returns whether a signal is complemented.)pb")
-        .def(
-            "node_to_index",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.node_to_index(n);
-            },
-            nb::arg("n"), R"pb(Returns the integer index of a node.)pb")
-        .def("index_to_node", &Ntk::index_to_node, nb::arg("index"), R"pb(Returns the node for an index.)pb")
-        .def(
-            "pi_index",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.pi_index(n);
-            },
-            nb::arg("n"), R"pb(Returns the primary-input position of a node.)pb")
-        .def("pi_at", checked_at(&Ntk::pi_at, &Ntk::num_pis), nb::arg("index"),
-             R"pb(Returns the primary input node at ``index``.)pb")
-        .def("po_index", &Ntk::po_index, nb::arg("s"), R"pb(Returns the primary-output position of a signal.)pb")
-        .def("po_at", checked_at(&Ntk::po_at, &Ntk::num_pos), nb::arg("index"),
-             R"pb(Returns the primary output signal at ``index``.)pb")
-        .def("get_constant", &Ntk::get_constant, nb::arg("value"),
-             R"pb(Returns the constant signal for a Boolean value.)pb")
-        .def("create_pi", &Ntk::create_pi, R"pb(Creates and returns a new primary input signal.)pb")
-        .def("create_po", checked(&Ntk::create_po), nb::arg("f"), R"pb(Creates a primary output from signal ``f``.)pb")
-        .def_prop_ro("is_combinational", &Ntk::is_combinational, R"pb(Whether the network is combinational.)pb")
-        .def("create_buf", checked(&Ntk::create_buf), nb::arg("a"), R"pb(Creates a buffer.)pb")
-        .def("create_not", checked(&Ntk::create_not), nb::arg("a"), R"pb(Creates an inversion.)pb")
-        .def("create_and", checked(&Ntk::create_and), nb::arg("a"), nb::arg("b"), R"pb(Creates an AND.)pb")
-        .def("create_nand", checked(&Ntk::create_nand), nb::arg("a"), nb::arg("b"), R"pb(Creates a NAND.)pb")
-        .def("create_or", checked(&Ntk::create_or), nb::arg("a"), nb::arg("b"), R"pb(Creates an OR.)pb")
+                .c_str());
+    bind_structure(network, network_name);
+    network
+        .def("pi_index", checked(&Ntk::pi_index), nb::arg("n"), R"pb(Returns the primary-input position of a node.)pb")
         .def("create_nor", checked(&Ntk::create_nor), nb::arg("a"), nb::arg("b"), R"pb(Creates a NOR.)pb")
-        .def("create_xor", checked(&Ntk::create_xor), nb::arg("a"), nb::arg("b"), R"pb(Creates an XOR.)pb")
         .def("create_xnor", checked(&Ntk::create_xnor), nb::arg("a"), nb::arg("b"), R"pb(Creates an XNOR.)pb")
         .def("create_lt", checked(&Ntk::create_lt), nb::arg("a"), nb::arg("b"),
              R"pb(Creates a less-than comparator.)pb")
         .def("create_le", checked(&Ntk::create_le), nb::arg("a"), nb::arg("b"),
              R"pb(Creates a less-or-equal comparator.)pb")
-        .def("create_maj", checked(&Ntk::create_maj), nb::arg("a"), nb::arg("b"), nb::arg("c"),
-             R"pb(Creates a majority.)pb")
-        .def("create_ite", checked(&Ntk::create_ite), nb::arg("cond"), nb::arg("f_then"), nb::arg("f_else"),
-             R"pb(Creates an if-then-else.)pb")
-        .def("create_xor3", checked(&Ntk::create_xor3), nb::arg("a"), nb::arg("b"), nb::arg("c"),
-             R"pb(Creates a 3-input XOR.)pb")
-        .def("create_nary_and", checked(&Ntk::create_nary_and), nb::arg("fs"), R"pb(Creates an n-ary AND.)pb")
-        .def("create_nary_or", checked(&Ntk::create_nary_or), nb::arg("fs"), R"pb(Creates an n-ary OR.)pb")
-        .def("create_nary_xor", checked(&Ntk::create_nary_xor), nb::arg("fs"), R"pb(Creates an n-ary XOR.)pb")
         .def(
             "clone_node",
             [](Ntk& ntk, const Ntk& other, const Node& source, const std::vector<Signal>& children)
@@ -420,148 +229,17 @@ void bind_network(nanobind::module_& m, const std::string& network_name)  // NOL
             },
             nb::arg("other"), nb::arg("source"), nb::arg("children"),
             R"pb(Clones one node from ``other`` into this network.)pb")
-        .def(
-            "nodes", [](const Ntk& ntk) { return collect_nodes(ntk); },
-            R"pb(Returns a list of all nodes in order of creation.)pb")
-        .def(
-            "gates",
-            [](const Ntk& ntk)
-            {
-                std::vector<Node> gates;
-                gates.reserve(ntk.num_gates());
-                ntk.foreach_gate([&gates](const auto& g) { gates.push_back(g); });
-                return gates;
-            },
-            R"pb(Returns a list of all non-constant and non-PI nodes in order of creation.)pb")
-        .def(
-            "pis",
-            [](const Ntk& ntk)
-            {
-                std::vector<Node> pis;
-                pis.reserve(ntk.num_pis());
-                ntk.foreach_pi([&pis](const auto& pi) { pis.push_back(pi); });
-                return pis;
-            },
-            R"pb(Returns a list of all primary input nodes in order of creation.)pb")
-        .def(
-            "pos",
-            [](const Ntk& ntk)
-            {
-                std::vector<Signal> pos;
-                pos.reserve(ntk.num_pos());
-                ntk.foreach_po([&pos](const auto& po) { pos.push_back(po); });
-                return pos;
-            },
-            R"pb(Returns a list of all primary output signals in order of creation.)pb")
-        .def(
-            "fanins",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                std::vector<Signal> fanins;
-                fanins.reserve(ntk.fanin_size(n));
-                ntk.foreach_fanin(n, [&fanins](const auto& f) { fanins.push_back(f); });
-                return fanins;
-            },
-            nb::arg("n"), R"pb(Returns fanin signals of node ``n``.)pb")
-        .def(
-            "fanin_size",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.fanin_size(n);
-            },
-            nb::arg("n"), R"pb(Returns the number of fanins of node ``n``.)pb")
-        .def(
-            "fanout_size",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.fanout_size(n);
-            },
-            nb::arg("n"), R"pb(Returns the number of fanouts of node ``n``.)pb")
-        .def(
-            "is_constant",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_constant(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is a constant node.)pb")
-        .def(
-            "is_pi",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_pi(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is a primary input.)pb")
         .def("has_and", checked(&Ntk::has_and), nb::arg("a"), nb::arg("b"),
              R"pb(Returns whether an AND with fanins ``a`` and ``b`` already exists.)pb")
-        .def(
-            "is_and",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_and(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is an AND node.)pb")
-        .def(
-            "is_or",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_or(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is an OR node.)pb")
-        .def(
-            "is_xor",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_xor(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is an XOR node.)pb")
-        .def(
-            "is_maj",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_maj(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is a majority node.)pb")
-        .def(
-            "is_ite",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_ite(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is an if-then-else node.)pb")
-        .def(
-            "is_xor3",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_xor3(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is a 3-input XOR node.)pb")
-        .def(
-            "is_nary_and",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_nary_and(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is an n-ary AND node.)pb")
-        .def(
-            "is_nary_or",
-            [](const Ntk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_nary_or(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is an n-ary OR node.)pb")
+        .def("is_and", checked(&Ntk::is_and), nb::arg("n"), R"pb(Returns whether ``n`` is an AND node.)pb")
+        .def("is_or", checked(&Ntk::is_or), nb::arg("n"), R"pb(Returns whether ``n`` is an OR node.)pb")
+        .def("is_xor", checked(&Ntk::is_xor), nb::arg("n"), R"pb(Returns whether ``n`` is an XOR node.)pb")
+        .def("is_maj", checked(&Ntk::is_maj), nb::arg("n"), R"pb(Returns whether ``n`` is a majority node.)pb")
+        .def("is_ite", checked(&Ntk::is_ite), nb::arg("n"), R"pb(Returns whether ``n`` is an if-then-else node.)pb")
+        .def("is_xor3", checked(&Ntk::is_xor3), nb::arg("n"), R"pb(Returns whether ``n`` is a 3-input XOR node.)pb")
+        .def("is_nary_and", checked(&Ntk::is_nary_and), nb::arg("n"),
+             R"pb(Returns whether ``n`` is an n-ary AND node.)pb")
+        .def("is_nary_or", checked(&Ntk::is_nary_or), nb::arg("n"), R"pb(Returns whether ``n`` is an n-ary OR node.)pb")
         .def(
             "to_edge_list", [](const Ntk& ntk, const int64_t regular_weight = 0, const int64_t inverted_weight = 1)
             { return aigverse::to_edge_list(ntk, regular_weight, inverted_weight); }, nb::arg("regular_weight") = 0,
@@ -628,29 +306,6 @@ Returns:
     ``edge_attr`` (shape ``(E, D_edge)``, dtype ``float32``), and ``node_attr``
     (shape ``(N, D_node)``, dtype ``float32``).
 )pb")
-        .def("__len__", &Ntk::size, R"pb(Returns the number of nodes.)pb")
-        .def(
-            "__repr__",
-            [network_name](const Ntk& ntk)
-            {
-                return fmt::format("{}(pis={}, pos={}, gates={}, size={})", network_name, ntk.num_pis(), ntk.num_pos(),
-                                   ntk.num_gates(), ntk.size());
-            },
-            R"pb(Returns a developer-friendly string representation.)pb")
-        .def(
-            "__iter__", [](const Ntk& ntk) { return make_node_iterator(ntk); },
-            R"pb(Returns an iterator over all nodes.)pb", nb::sig("def __iter__(self) -> Iterator[int]"))
-        .def(
-            "__contains__", [](const Ntk& ntk, const nb::object& value) { return contains_node(ntk, value); },
-            nb::arg("value"), R"pb(Returns whether a node index is contained in the network.)pb")
-        .def(
-            "__bool__", [](const Ntk& ntk) { return ntk.size() > 1; },
-            R"pb(Returns ``True`` for non-trivial networks.)pb")
-        .def(
-            "__copy__", [](const Ntk& ntk) { return ntk.clone(); }, R"pb(Returns a shallow structural copy.)pb")
-        .def(
-            "__deepcopy__", [](const Ntk& ntk, const nb::dict&) { return ntk.clone(); }, nb::arg("memo"),
-            R"pb(Returns a deep structural copy.)pb")
         .def(
             "__setstate__",
             [](Ntk& ntk, const nb::object& state)
@@ -707,119 +362,12 @@ Raises:
             R"pb(Returns pickle state as an index-list tuple.
 
 Preserves only combinational structure and does not capture augmented view metadata.)pb");
-
-    using NamedNtk = mockturtle::names_view<Ntk>;
-    nb::class_<NamedNtk, Ntk>(m, fmt::format("Named{}", network_name).c_str(),
-                              R"pb(Extends a network with input/output and node names.)pb")
-        .def(nb::init<>(), R"pb(Creates an empty named view.)pb")
-        .def(nb::init<const NamedNtk&>(), nb::arg("ntk"), R"pb(Copies from another named view.)pb")
-        .def(nb::init<const Ntk&>(), nb::arg("ntk"), R"pb(Creates a named view over an existing network.)pb")
-        .def(
-            "clone", [](const NamedNtk& ntk) { return NamedNtk{ntk}; },
-            R"pb(Creates a structural copy including names.)pb")
-        .def(
-            "__copy__", [](const NamedNtk& ntk) { return NamedNtk{ntk}; },
-            R"pb(Returns a shallow copy of the named view.)pb")
-        .def(
-            "__deepcopy__", [](const NamedNtk& ntk, const nb::dict&) { return NamedNtk{ntk}; }, nb::arg("memo"),
-            R"pb(Returns a deep copy of the named view.)pb")
-        .def("create_pi", &NamedNtk::create_pi, nb::arg("name") = "",
-             R"pb(Creates a primary input with an optional name.)pb")
-        .def("create_po", checked(&NamedNtk::create_po), nb::arg("f"), nb::arg("name") = "",
-             R"pb(Creates a primary output with an optional name.)pb")
-        .def("set_network_name", &NamedNtk::set_network_name, nb::arg("name"), R"pb(Sets the network name.)pb")
-        .def("get_network_name", &NamedNtk::get_network_name, R"pb(Returns the network name.)pb")
-        .def("has_name", &NamedNtk::has_name, nb::arg("s"), R"pb(Returns whether signal ``s`` has a name.)pb")
-        .def("set_name", &NamedNtk::set_name, nb::arg("s"), nb::arg("name"), R"pb(Assigns a name to signal ``s``.)pb")
-        .def("get_name", &NamedNtk::get_name, nb::arg("s"), R"pb(Returns the name of signal ``s``.)pb")
-        .def("has_output_name", &NamedNtk::has_output_name, nb::arg("index"),
-             R"pb(Returns whether output ``index`` has a name.)pb")
-        .def("set_output_name", &NamedNtk::set_output_name, nb::arg("index"), nb::arg("name"),
-             R"pb(Sets the name of output ``index``.)pb")
-        .def("get_output_name", &NamedNtk::get_output_name, nb::arg("index"),
-             R"pb(Returns the name of output ``index``.)pb")
-        .def(
-            "__repr__",
-            [network_name](const NamedNtk& ntk)
-            {
-                return fmt::format("Named{}(name={}, pis={}, pos={}, gates={})", network_name, ntk.get_network_name(),
-                                   ntk.num_pis(), ntk.num_pos(), ntk.num_gates());
-            },
-            R"pb(Returns a developer-friendly string representation.)pb");
-
-    using DepthNtk = mockturtle::depth_view<Ntk>;
-    nb::class_<DepthNtk, Ntk>(m, fmt::format("Depth{}", network_name).c_str(),
-                              R"pb(Extends a network with depth information.)pb")
-        .def(nb::init<>(), R"pb(Creates an empty depth view.)pb")
-        .def(nb::init<const DepthNtk&>(), nb::arg("ntk"), R"pb(Copies from another depth view.)pb")
-        .def(nb::init<const Ntk&>(), nb::arg("ntk"), R"pb(Creates a depth view over an existing network.)pb")
-        .def(
-            "clone", [](const DepthNtk& ntk) { return DepthNtk{ntk}; }, R"pb(Creates a copy of the depth view.)pb")
-        .def(
-            "__copy__", [](const DepthNtk& ntk) { return DepthNtk{ntk}; },
-            R"pb(Returns a shallow copy of the depth view.)pb")
-        .def(
-            "__deepcopy__", [](const DepthNtk& ntk, const nb::dict&) { return DepthNtk{ntk}; }, nb::arg("memo"),
-            R"pb(Returns a deep copy of the depth view.)pb")
-        .def_prop_ro("num_levels", &DepthNtk::depth, R"pb(Current network depth in levels.)pb")
-        .def(
-            "level",
-            [](const DepthNtk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.level(n);
-            },
-            nb::arg("n"), R"pb(Returns the level of node ``n``.)pb")
-        .def(
-            "is_on_critical_path",
-            [](const DepthNtk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_on_critical_path(n);
-            },
-            nb::arg("n"), R"pb(Returns whether node ``n`` is on at least one critical path.)pb")
-        .def("update_levels", &DepthNtk::update_levels, R"pb(Recomputes level information.)pb")
-        .def("create_po", checked(&DepthNtk::create_po), nb::arg("f"),
-             R"pb(Creates an output and updates depth information.)pb")
-        .def(
-            "__repr__",
-            [network_name](const DepthNtk& ntk)
-            {
-                return fmt::format("Depth{}(pis={}, pos={}, gates={}, depth={})", network_name, ntk.num_pis(),
-                                   ntk.num_pos(), ntk.num_gates(), ntk.depth());
-            },
-            R"pb(Returns a developer-friendly string representation.)pb");
-
-    using FanoutNtk = mockturtle::fanout_view<Ntk>;
-    nb::class_<FanoutNtk, Ntk>(m, fmt::format("Fanout{}", network_name).c_str(),
-                               R"pb(Extends a network with fanout information.)pb")
-        .def(nb::init<>(), R"pb(Creates an empty fanout view.)pb")
-        .def(nb::init<const Ntk&>(), nb::arg("ntk"), R"pb(Creates a fanout view over an existing network.)pb")
-        .def(nb::init<const FanoutNtk&>(), nb::arg("ntk"), R"pb(Copies from another fanout view.)pb")
-        .def(
-            "clone", [](const FanoutNtk& ntk) { return FanoutNtk{ntk}; },
-            R"pb(Creates a structural copy of the fanout view.)pb")
-        .def(
-            "__copy__", [](const FanoutNtk& ntk) { return FanoutNtk{ntk}; },
-            R"pb(Returns a shallow copy of the fanout view.)pb")
-        .def(
-            "__deepcopy__", [](const FanoutNtk& ntk, const nb::dict&) { return FanoutNtk{ntk}; }, nb::arg("memo"),
-            R"pb(Returns a deep copy of the fanout view.)pb")
-        .def(
-            "fanouts",
-            [](const FanoutNtk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                std::vector<Node> fanouts;
-                fanouts.reserve(ntk.fanout_size(n));
-                ntk.foreach_fanout(n, [&fanouts](const auto& f) { fanouts.push_back(f); });
-                return fanouts;
-            },
-            nb::arg("n"), R"pb(Returns fanout nodes of node ``n``.)pb");
+    bind_views<Ntk>(m, network_name);
 
     using NtkCut = mockturtle::cut_view<Ntk>;
 
-    auto clear_visited = [](const Ntk& ntk) { ntk.foreach_node([&ntk](const auto& n) { ntk.set_visited(n, 0); }); };
+    const auto clear_visited = [](const Ntk& ntk)
+    { ntk.foreach_node([&ntk](const auto& n) { ntk.set_visited(n, 0); }); };
 
     nb::class_<NtkCut>(m, fmt::format("{}Cut", network_name).c_str(),
                        R"pb(Implements an isolated view on a single cut in a network.
@@ -869,37 +417,16 @@ Args:
             "__deepcopy__", [](const NtkCut& ntk, const nb::dict&) { return NtkCut{ntk}; }, nb::arg("memo"),
             R"pb(Returns a deep copy of the cut view.)pb")
         .def(
-            "nodes", [](const NtkCut& ntk) { return collect_nodes(ntk); },
+            "nodes", [](const NtkCut& ntk) { return collect<Node>([&](auto&& fn) { ntk.foreach_node(fn); }); },
             R"pb(Returns a list of all nodes in the cut view.)pb")
         .def(
-            "gates",
-            [](const NtkCut& ntk)
-            {
-                std::vector<Node> gates{};
-                gates.reserve(static_cast<std::size_t>(ntk.num_gates()));
-                ntk.foreach_gate([&gates](const auto& g) { gates.push_back(g); });
-                return gates;
-            },
+            "gates", [](const NtkCut& ntk) { return collect<Node>([&](auto&& fn) { ntk.foreach_gate(fn); }); },
             R"pb(Returns a list of all gate nodes in the cut view.)pb")
         .def(
-            "pis",
-            [](const NtkCut& ntk)
-            {
-                std::vector<Node> pis{};
-                pis.reserve(static_cast<std::size_t>(ntk.num_pis()));
-                ntk.foreach_pi([&pis](const auto& pi) { pis.push_back(pi); });
-                return pis;
-            },
+            "pis", [](const NtkCut& ntk) { return collect<Node>([&](auto&& fn) { ntk.foreach_pi(fn); }); },
             R"pb(Returns a list of all primary input (leaf) nodes in the cut view.)pb")
         .def(
-            "pos",
-            [](const NtkCut& ntk)
-            {
-                std::vector<Signal> pos{};
-                pos.reserve(static_cast<std::size_t>(ntk.num_pos()));
-                ntk.foreach_po([&pos](const auto& po) { pos.push_back(po); });
-                return pos;
-            },
+            "pos", [](const NtkCut& ntk) { return collect<Signal>([&](auto&& fn) { ntk.foreach_po(fn); }); },
             R"pb(Returns a list containing the root signal of the cut view.)pb")
         .def(
             "is_pi", [](const NtkCut& ntk, const Node& n) { return ntk.is_pi(n); }, nb::arg("n"),
@@ -957,50 +484,32 @@ Returns:
 
     using SequentialNtk = mockturtle::sequential<Ntk>;
     // num_registers() asserts that ROs and RIs are paired, which does not hold while registers are built.
-    const auto num_ros = [](const SequentialNtk& ntk) { return ntk.num_cis() - ntk.num_pis(); };
-    const auto num_ris = [](const SequentialNtk& ntk) { return ntk.num_cos() - ntk.num_pos(); };
-    nb::class_<SequentialNtk, Ntk>(m, fmt::format("Sequential{}", network_name).c_str(),
-                                   R"pb(Represents a sequential network with register interfaces.)pb")
-        .def(nb::init<>(), R"pb(Creates an empty sequential network.)pb")
-        .def(
-            "clone", [](const SequentialNtk& ntk) { return SequentialNtk{ntk}; },
-            R"pb(Creates a structural copy of the sequential network.)pb")
-        .def(
-            "__copy__", [](const SequentialNtk& ntk) { return SequentialNtk{ntk}; },
-            R"pb(Returns a shallow copy of the sequential network.)pb")
-        .def(
-            "__deepcopy__", [](const SequentialNtk& ntk, const nb::dict&) { return SequentialNtk{ntk}; },
-            nb::arg("memo"), R"pb(Returns a deep copy of the sequential network.)pb")
+    const auto                     num_ros = [](const SequentialNtk& ntk) { return ntk.num_cis() - ntk.num_pis(); };
+    const auto                     num_ris = [](const SequentialNtk& ntk) { return ntk.num_cos() - ntk.num_pos(); };
+    nb::class_<SequentialNtk, Ntk> sequential(m, fmt::format("Sequential{}", network_name).c_str(),
+                                              R"pb(Represents a sequential network with register interfaces.)pb");
+    bind_copies(
+        sequential,
+        +[](const SequentialNtk& ntk)
+        {
+            auto result = clone_network(ntk);
+            // The register information is shared between native copies as well.
+            result._sequential_storage =
+                std::make_shared<typename SequentialNtk::sequential_information>(*ntk._sequential_storage);
+            return result;
+        });
+    sequential.def(nb::init<>(), R"pb(Creates an empty sequential network.)pb")
         .def("create_pi", &SequentialNtk::create_pi, R"pb(Creates a primary input.)pb")
         .def("create_po", checked(&SequentialNtk::create_po), nb::arg("f"), R"pb(Creates a primary output.)pb")
         .def("create_ro", &SequentialNtk::create_ro, R"pb(Creates a register output node.)pb")
         .def("create_ri", checked(&SequentialNtk::create_ri), nb::arg("f"), R"pb(Creates a register input signal.)pb")
         .def_prop_ro("is_combinational", &SequentialNtk::is_combinational,
                      R"pb(Whether the network is combinational.)pb")
-        .def(
-            "is_ci",
-            [](const SequentialNtk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_ci(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is a combinational input.)pb")
-        .def(
-            "is_pi",
-            [](const SequentialNtk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_pi(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is a primary input.)pb")
-        .def(
-            "is_ro",
-            [](const SequentialNtk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.is_ro(n);
-            },
-            nb::arg("n"), R"pb(Returns whether ``n`` is a register output.)pb")
+        .def("is_ci", checked(&SequentialNtk::is_ci), nb::arg("n"),
+             R"pb(Returns whether ``n`` is a combinational input.)pb")
+        .def("is_pi", checked(&SequentialNtk::is_pi), nb::arg("n"), R"pb(Returns whether ``n`` is a primary input.)pb")
+        .def("is_ro", checked(&SequentialNtk::is_ro), nb::arg("n"),
+             R"pb(Returns whether ``n`` is a register output.)pb")
         .def_prop_ro("num_pis", &SequentialNtk::num_pis, R"pb(Number of primary inputs.)pb")
         .def_prop_ro("num_pos", &SequentialNtk::num_pos, R"pb(Number of primary outputs.)pb")
         .def_prop_ro("num_cis", &SequentialNtk::num_cis, R"pb(Number of combinational inputs.)pb")
@@ -1022,31 +531,10 @@ Returns:
              R"pb(Sets metadata for register ``index``.)pb")
         .def("register_at", checked_at(&SequentialNtk::register_at, num_ros), nb::arg("index"),
              R"pb(Returns metadata for register ``index``.)pb")
-        .def(
-            "pi_index",
-            [](const SequentialNtk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.pi_index(n);
-            },
-            nb::arg("n"), R"pb(Returns PI index of node ``n``.)pb")
-        .def(
-            "ci_index",
-            [](const SequentialNtk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.ci_index(n);
-            },
-            nb::arg("n"), R"pb(Returns CI index of node ``n``.)pb")
+        .def("pi_index", checked(&SequentialNtk::pi_index), nb::arg("n"), R"pb(Returns PI index of node ``n``.)pb")
+        .def("ci_index", checked(&SequentialNtk::ci_index), nb::arg("n"), R"pb(Returns CI index of node ``n``.)pb")
         .def("co_index", &SequentialNtk::co_index, nb::arg("s"), R"pb(Returns CO index of signal ``s``.)pb")
-        .def(
-            "ro_index",
-            [](const SequentialNtk& ntk, const Node& n)
-            {
-                check_node(ntk, n);
-                return ntk.ro_index(n);
-            },
-            nb::arg("n"), R"pb(Returns RO index of node ``n``.)pb")
+        .def("ro_index", checked(&SequentialNtk::ro_index), nb::arg("n"), R"pb(Returns RO index of node ``n``.)pb")
         .def("ri_index", &SequentialNtk::ri_index, nb::arg("s"), R"pb(Returns RI index of signal ``s``.)pb")
         .def("ro_to_ri", &SequentialNtk::ro_to_ri, nb::arg("s"), R"pb(Maps a register output signal to its input.)pb")
         .def("ri_to_ro", &SequentialNtk::ri_to_ro, nb::arg("s"), R"pb(Maps a register input signal to its output.)pb")
@@ -1121,74 +609,26 @@ Returns:
     The corresponding edge-list representation.)pb",
             nb::rv_policy::move)
         .def(
-            "pis",
-            [](const SequentialNtk& ntk)
-            {
-                std::vector<Node> pis;
-                pis.reserve(ntk.num_pis());
-                ntk.foreach_pi([&pis](const auto& pi) { pis.push_back(pi); });
-                return pis;
-            },
+            "pis", [](const SequentialNtk& ntk) { return collect<Node>([&](auto&& fn) { ntk.foreach_pi(fn); }); },
             R"pb(Returns all primary input nodes.)pb")
         .def(
-            "pos",
-            [](const SequentialNtk& ntk)
-            {
-                std::vector<Signal> pos;
-                pos.reserve(ntk.num_pos());
-                ntk.foreach_po([&pos](const auto& po) { pos.push_back(po); });
-                return pos;
-            },
+            "pos", [](const SequentialNtk& ntk) { return collect<Signal>([&](auto&& fn) { ntk.foreach_po(fn); }); },
             R"pb(Returns all primary output signals.)pb")
         .def(
-            "cis",
-            [](const SequentialNtk& ntk)
-            {
-                std::vector<Node> cis;
-                cis.reserve(ntk.num_cis());
-                ntk.foreach_ci([&cis](const auto& ci) { cis.push_back(ci); });
-                return cis;
-            },
+            "cis", [](const SequentialNtk& ntk) { return collect<Node>([&](auto&& fn) { ntk.foreach_ci(fn); }); },
             R"pb(Returns all combinational input nodes.)pb")
         .def(
-            "cos",
-            [](const SequentialNtk& ntk)
-            {
-                std::vector<Signal> cos;
-                cos.reserve(ntk.num_cos());
-                ntk.foreach_co([&cos](const auto& co) { cos.push_back(co); });
-                return cos;
-            },
+            "cos", [](const SequentialNtk& ntk) { return collect<Signal>([&](auto&& fn) { ntk.foreach_co(fn); }); },
             R"pb(Returns all combinational output signals.)pb")
         .def(
-            "ros",
-            [](const SequentialNtk& ntk)
-            {
-                std::vector<Node> ros;
-                ros.reserve(ntk.num_registers());
-                ntk.foreach_ro([&ros](const auto& ro) { ros.push_back(ro); });
-                return ros;
-            },
+            "ros", [](const SequentialNtk& ntk) { return collect<Node>([&](auto&& fn) { ntk.foreach_ro(fn); }); },
             R"pb(Returns all register output nodes.)pb")
         .def(
-            "ris",
-            [](const SequentialNtk& ntk)
-            {
-                std::vector<Signal> ris;
-                ris.reserve(ntk.num_registers());
-                ntk.foreach_ri([&ris](const auto& ri) { ris.push_back(ri); });
-                return ris;
-            },
+            "ris", [](const SequentialNtk& ntk) { return collect<Signal>([&](auto&& fn) { ntk.foreach_ri(fn); }); },
             R"pb(Returns all register input signals.)pb")
         .def(
-            "registers",
-            [](const SequentialNtk& ntk)
-            {
-                std::vector<std::pair<Signal, Node>> regs;
-                regs.reserve(ntk.num_registers());
-                ntk.foreach_register([&regs](const auto& reg) { regs.push_back(reg); });
-                return regs;
-            },
+            "registers", [](const SequentialNtk& ntk)
+            { return collect<std::pair<Signal, Node>>([&](auto&& fn) { ntk.foreach_register(fn); }); },
             R"pb(Returns all register pairs as ``(ri_signal, ro_node)`` tuples.)pb")
         .def(
             "__repr__",

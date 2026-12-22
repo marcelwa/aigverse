@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from aigverse.algorithms import equivalence_checking, lut_mapping, simulate
-from aigverse.networks import Aig, DepthAig, FanoutAig, Klut, NamedAig, NamedKlut, SequentialAig
+from aigverse.generators import ripple_carry_multiplier
+from aigverse.networks import Aig, DepthAig, DepthKlut, FanoutAig, Klut, NamedAig, NamedKlut, SequentialAig
 
 if TYPE_CHECKING:
     from typing import Literal
@@ -17,9 +18,9 @@ ALGORITHMS: tuple[Algorithm, ...] = ("heuristic", "classic", "sat", "sat_windowe
 
 @pytest.mark.parametrize(
     ("algorithm", "compute_truth"),
-    [("heuristic", False), ("heuristic", True), ("classic", None), ("sat", None), ("sat_windowed", None)],
+    [("heuristic", False), ("heuristic", True), ("classic", False), ("sat", False), ("sat_windowed", False)],
 )
-def test_mapping_removes_non_prefix_support(algorithm: Algorithm, *, compute_truth: bool | None) -> None:
+def test_mapping_removes_non_prefix_support(algorithm: Algorithm, *, compute_truth: bool) -> None:
     """Test that every engine drops LUT inputs the function does not depend on."""
     ntk = Aig()
     a, b = ntk.create_pi(), ntk.create_pi()
@@ -94,13 +95,10 @@ def test_mapping_aig_views(simple_and_aig: Aig, view: type[Aig]) -> None:
     "options",
     [
         {"compute_truth": True},
-        {"compute_truth": True, "minimize_truth_table": False},
         {"recompute_cuts": False},
         {"area_oriented_mapping": True},
         {"required_delay": 4},
-        {"relax_required": 20},
         {"area_share_rounds": 0, "area_flow_rounds": 0, "ela_rounds": 0},
-        {"edge_optimization": False, "cut_expansion": False, "remove_dominated_cuts": False},
         {"cut_limit": 31},
     ],
 )
@@ -116,34 +114,13 @@ def test_classic_and_sat_controls(mapping_aig: NamedAig, algorithm: Algorithm) -
         mapping_aig,
         algorithm=algorithm,
         cut_limit=24,
-        area_oriented_mapping=True,
         area_flow_rounds=0,
         ela_rounds=0,
-        conflict_limit=0 if algorithm != "classic" else None,
-        window_size=1 if algorithm == "sat_windowed" else None,
+        conflict_limit=0,
+        window_size=1,
     )
 
     assert simulate(mapped) == simulate(mapping_aig)
-
-
-@pytest.mark.parametrize(
-    ("option", "value"),
-    [
-        ("compute_truth", False),
-        ("minimize_truth_table", False),
-        ("required_delay", 0),
-        ("relax_required", 0),
-        ("recompute_cuts", True),
-        ("area_share_rounds", 0),
-        ("edge_optimization", False),
-        ("cut_expansion", False),
-        ("remove_dominated_cuts", True),
-    ],
-)
-def test_rejects_heuristic_options_for_other_algorithms(simple_and_aig: Aig, option: str, value: Any) -> None:
-    """Test that heuristic-only controls are rejected by other engines, even at their default values."""
-    with pytest.raises(ValueError, match="heuristic"):
-        lut_mapping(simple_and_aig, algorithm="classic", **{option: value})
 
 
 @pytest.mark.parametrize(
@@ -151,18 +128,15 @@ def test_rejects_heuristic_options_for_other_algorithms(simple_and_aig: Aig, opt
     [
         {"algorithm": "unknown"},
         {"cut_size": 1},
+        {"cut_size": 17},
+        {"cut_limit": 0},
         {"cut_limit": 32},
         {"algorithm": "classic", "cut_limit": 25},
-        {"algorithm": "classic", "area_oriented_mapping": False},
-        {"conflict_limit": 0},
-        {"algorithm": "sat", "window_size": 32},
-        {"algorithm": "sat", "conflict_limit": 2**31},
-        {"algorithm": "sat_windowed", "window_size": 0},
-        {"minimize_truth_table": True},
-        {"compute_truth": True, "cut_expansion": True},
-        {"area_oriented_mapping": True, "required_delay": 0},
-        {"required_delay": 3, "relax_required": 10},
-        {"algorithm": "classic", "area_flow_rounds": 2**32 - 1},
+        {"algorithm": "classic", "area_oriented_mapping": True},
+        {"algorithm": "classic", "required_delay": 1},
+        {"algorithm": "sat", "recompute_cuts": False},
+        {"algorithm": "sat", "compute_truth": True},
+        {"area_oriented_mapping": True, "required_delay": 1},
     ],
 )
 def test_mapping_rejects_invalid_controls(simple_and_aig: Aig, options: dict[str, Any]) -> None:
@@ -172,27 +146,29 @@ def test_mapping_rejects_invalid_controls(simple_and_aig: Aig, options: dict[str
 
 
 def test_mapping_rejects_sequential_input() -> None:
-    """Test that sequential networks are rejected."""
+    """Test that networks with registers are rejected."""
+    ntk = SequentialAig()
+    ntk.create_ri(ntk.create_ro())
     with pytest.raises(ValueError, match="combinational"):
-        lut_mapping(SequentialAig())
+        lut_mapping(ntk)
 
 
-# The relaxed depth bound scales the gate count by (100 + relax_required) percent within uint32.
-NUM_GATES = 101
-MAX_RELAX = 100 * (2**32 - 1) // NUM_GATES - 100
+def test_controls_reach_the_engines() -> None:
+    """Test that every engine and depth control changes the result in its documented direction."""
+    multiplier = ripple_carry_multiplier(7)
 
+    def gates_and_depth(**options: Any) -> tuple[int, int]:
+        mapped = lut_mapping(multiplier, **options)
+        return mapped.num_gates, DepthKlut(mapped).num_levels
 
-@pytest.mark.parametrize(("relax_required", "accepted"), [(MAX_RELAX, True), (MAX_RELAX + 1, False)])
-def test_mapping_relaxed_delay_boundary(relax_required: int, *, accepted: bool) -> None:
-    """Test the largest relax_required whose scaled depth bound still fits in uint32."""
-    ntk = Aig()
-    signal = ntk.create_pi()
-    for _ in range(NUM_GATES):
-        signal = ntk.create_and(signal, ntk.create_pi())
-    ntk.create_po(signal)
+    fast_gates, fast_depth = gates_and_depth()
+    relaxed_gates, relaxed_depth = gates_and_depth(required_delay=8)
+    area_gates, _ = gates_and_depth(area_oriented_mapping=True)
+    classic_gates, windowed_gates, sat_gates = (
+        gates_and_depth(algorithm=algorithm)[0] for algorithm in ("classic", "sat_windowed", "sat")
+    )
 
-    if accepted:
-        assert equivalence_checking(ntk, lut_mapping(ntk, cut_size=2, relax_required=relax_required)) is True
-    else:
-        with pytest.raises(ValueError, match="relax_required"):
-            lut_mapping(ntk, cut_size=2, relax_required=relax_required)
+    assert fast_depth < relaxed_depth <= 8
+    assert relaxed_gates < fast_gates
+    assert area_gates < fast_gates
+    assert sat_gates < windowed_gates < classic_gates

@@ -14,8 +14,8 @@ releases may include breaking changes.
 
 - ✨ Add ABC `if`/`&if` LUT mapping and AIG/k-LUT transfer through raw scripts and batches
   ([#591]) ([**@marcelwa**])
-- ✨ Add unified heuristic, classic, and SAT LUT mapping, k-LUT simulation and cleanup, AIG conversion,
-  and cross-representation equivalence checking ([#590]) ([**@marcelwa**])
+- ✨ Add heuristic, classic, and SAT LUT mapping, k-LUT simulation, cleanup, and AIG conversion, and equivalence
+  checking between AIGs and k-LUT networks ([#590]) ([**@marcelwa**])
 - ✨ Add combinational k-LUT networks with named, depth, and fanout views and BLIF import/export
   ([#589]) ([**@marcelwa**])
 
@@ -29,6 +29,10 @@ releases may include breaking changes.
   ABC ([#591]) ([**@marcelwa**])
 - 🐛 Reject truth-table simulation of networks with 32 or more primary inputs with a `ValueError` ([#590])
   ([**@marcelwa**])
+- 🐛 Report correct levels and fanouts for inputs and dangling gates in `DepthAig` and `FanoutAig` instead of reading
+  out of bounds, and check all name accessors and `po_index()` ([#660]) ([**@marcelwa**])
+- 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
+  keep the source network of a depth or fanout view alive ([#641]) ([**@marcelwa**])
 - 🐛 Raise `IndexError` for out-of-range AIG nodes, signals, and interface indices instead of crashing or
   returning another node's data ([#640]) ([**@marcelwa**])
 - 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
@@ -316,6 +320,8 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#660]: https://github.com/marcelwa/aigverse/pull/660
+[#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
 [#609]: https://github.com/marcelwa/aigverse/pull/609

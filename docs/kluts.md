@@ -70,13 +70,12 @@ assert named.num_pos == 1
 ```
 
 View constructors share storage with their argument; `clone()`, `copy.copy()`, and `copy.deepcopy()` return
-independent networks. After adding outputs through another alias, call `update_levels()` to refresh the depth.
-`update_fanout()` rebuilds fanout lists, which exclude primary outputs. `NamedKlut(named)` copies the names but
-shares the nodes.
+independent networks. After adding outputs through another alias, call `update_levels()` to refresh the depth and
+critical paths. `update_fanout()` rebuilds fanout lists, which exclude primary outputs.
 
 ## BLIF import and export
 
-{py:func}`~aigverse.io.read_blif_into_klut` reads one flat combinational BLIF model ending with `.end` into a `NamedKlut`;
+{py:func}`~aigverse.io.read_blif_into_klut` reads the first flat combinational BLIF model of a file into a `NamedKlut`;
 {py:func}`~aigverse.io.write_blif` writes a `Klut` or one of its views.
 
 ```{code-cell} ipython3
@@ -94,13 +93,10 @@ assert restored.get_name(restored.pi_at(0)) == "x"
 assert restored.get_output_name(0) == "result"
 ```
 
-BLIF preserves primary-input and primary-output names and order, including repeated output drivers. Internal
-nodes are unnamed on import. The writer uses model name `top`, renames internal nodes, omits gates that do not reach
-an output, and may add buffer LUTs for primary outputs, so round trips preserve interface behavior, not gate counts
-or node identities.
+BLIF preserves primary-input and primary-output names and order, including repeated output drivers. The writer
+renames internal nodes, omits gates that do not reach an output, and may add buffer LUTs for primary outputs, so round
+trips preserve interface behavior, not gate counts or node identities.
 
-The reader accepts `.model`, `.inputs`, `.outputs`, `.names`, and `.end`, comments, line continuations, and on-set
-or off-set covers. Malformed covers, missing drivers, cycles, latches, hierarchy, library cells, and names that are
-not valid UTF-8 raise `RuntimeError`. The writer raises `ValueError` for interface names that are empty, contain
-whitespace, control characters, `#`, or backslash, or name different drivers, including the reserved constant names
-`new_n0` and `new_n1`.
+The reader rejects latches, hierarchy, missing drivers, and cycles. The writer raises `ValueError` for interface names
+that are empty, contain whitespace, control characters, `#`, or backslash, or name different drivers, including the
+reserved constant names `new_n0` and `new_n1`.

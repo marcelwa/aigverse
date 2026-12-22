@@ -22,6 +22,20 @@ def test_conversion_preserves_named_interface(named_klut_basic: NamedKlut) -> No
     assert named_klut_basic.num_pis == 2
 
 
+def test_conversion_keeps_input_names_of_reduced_gates() -> None:
+    """Test that a gate reducing to a wire does not rename the input it forwards."""
+    ntk = NamedKlut()
+    a = ntk.create_pi("a")
+    double_inversion = ntk.create_not(ntk.create_not(a))
+    ntk.set_name(double_inversion, "alias")
+    ntk.create_po(double_inversion, "out")
+
+    converted = convert_klut_to_aig(ntk)
+
+    assert converted.get_name(converted.make_signal(converted.pi_at(0))) == "a"
+    assert converted.get_output_name(0) == "out"
+
+
 def test_conversion_preserves_asymmetric_function(asymmetric_klut: Klut) -> None:
     """Test that conversion respects LUT fanin order."""
     converted = convert_klut_to_aig(asymmetric_klut)
