@@ -174,7 +174,15 @@ std::unique_ptr<View> clone_view(const View& view)
         {
             // update_levels() only reaches nodes in the transitive fanin of outputs.
             result->update_levels();
-            view.foreach_node([&](const auto& n) { result->set_level(n, view.level(n)); });
+            // The source's level map does not cover inputs created after its last gate.
+            view.foreach_node(
+                [&](const auto& n)
+                {
+                    if (view.fanin_size(n) != 0)
+                    {
+                        result->set_level(n, view.level(n));
+                    }
+                });
         }
         else
         {

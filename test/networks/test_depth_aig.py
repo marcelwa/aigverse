@@ -93,6 +93,16 @@ def test_depth_aig_clone_and_copy_preserve_wrapper_type(depth_aig_single_and: tu
         assert candidate.num_levels == 2
 
 
+def test_depth_aig_clone_levels_fresh_inputs() -> None:
+    aig = DepthAig()
+    for _ in range(2000):
+        aig.create_pi()
+
+    cloned = aig.clone()
+
+    assert not any(cloned.level(n) for n in cloned.nodes())
+
+
 def test_depth_aig_out_of_range_node_raises(depth_aig_single_and: tuple[DepthAig, AigSignal]) -> None:
     aig, _ = depth_aig_single_and
     out_of_range_node = aig.size
