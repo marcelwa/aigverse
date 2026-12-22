@@ -16,6 +16,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Pickle and index-list encode AIGs with inputs created after gates or optimized in place instead of crashing, and
+  raise `ValueError` for cuts whose leaves do not cover the root ([#667]) ([**@marcelwa**])
 - 🐛 Connect each register input to its own register output in `SequentialAig.to_edge_list()`, and raise `ValueError`
   for a register input without a register output ([#664]) ([**@marcelwa**])
 - 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
@@ -307,6 +309,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#667]: https://github.com/marcelwa/aigverse/pull/667
 [#664]: https://github.com/marcelwa/aigverse/pull/664
 [#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640

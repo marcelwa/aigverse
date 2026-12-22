@@ -655,6 +655,9 @@ Returns:
             },
             R"pb(Converts the network to an index-list encoding.
 
+Index lists number the inputs first and the gates after them without gaps, so
+indices can differ from the node indices of the network.
+
 Returns:
     The corresponding index-list representation.)pb",
             nb::rv_policy::move)
@@ -1003,7 +1006,10 @@ Only the cut's restricted node set is encoded. The resulting index list
 can be decoded into a standalone Aig via ``AigIndexList.to_aig()``.
 
 Returns:
-    The corresponding index-list representation.)pb",
+    The corresponding index-list representation.
+
+Raises:
+    ValueError: If the leaves do not cover all paths from the inputs to the root.)pb",
             nb::rv_policy::move)
         .def(
             "__repr__",
