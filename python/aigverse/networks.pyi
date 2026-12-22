@@ -582,9 +582,6 @@ class FanoutAig(Aig):
     def __init__(self, ntk: Aig) -> None:
         """Creates a fanout view sharing the network's storage. Use clone() for independence."""
 
-    def update_fanout(self) -> None:
-        """Recomputes fanout lists."""
-
     def fanouts(self, n: int) -> list[int]:
         """Returns the gate fanouts of node ``n``; primary outputs are excluded."""
 

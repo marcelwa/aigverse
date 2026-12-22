@@ -321,6 +321,17 @@ def test_to_graph_tensors_po_levels_follow_driver_depth() -> None:
     assert po_rows[1, 1] == pytest.approx(2.0)
 
 
+def test_to_graph_tensors_levels_dangling_gates() -> None:
+    """Checks gates outside the output cones have the levels that DepthAig reports."""
+    aig = Aig()
+    a, b, c = (aig.create_pi() for _ in range(3))
+    aig.create_and(aig.create_and(a, b), c)
+
+    tensors = aig.to_graph_tensors(node_encoding=NodeTensorEncoding.INTEGER, levels=True)
+
+    assert np.from_dlpack(tensors["node_attr"])[:, 1].tolist() == [0, 0, 0, 0, 1, 2]
+
+
 def test_to_graph_tensors_fanout_feature_values() -> None:
     """Checks fanout features reflect the network fanout counts."""
     aig = Aig()
