@@ -537,6 +537,10 @@ class DepthAig(Aig):
         """Creates an empty depth view."""
 
     @overload
+    def __init__(self, ntk: DepthAig) -> None:
+        """Creates a depth view sharing the storage and copying the levels of another. Use clone() for independence."""
+
+    @overload
     def __init__(self, ntk: Aig) -> None:
         """Creates a depth view sharing the network's storage. Use clone() for independence."""
 

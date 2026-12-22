@@ -141,6 +141,26 @@ void check_node(const NetworkOrView& ntk, const NodeType& n)
 }
 
 /**
+ * @brief Copies the gate levels of one depth view into another over the same nodes.
+ *
+ * A depth view built from a network computes levels only for nodes in the transitive fanin of its outputs, so gates
+ * without a path to an output would otherwise start at level 0. Inputs are skipped because the source's level map
+ * does not cover inputs created after its last gate.
+ */
+template <typename Ntk>
+void copy_gate_levels(const mockturtle::depth_view<Ntk>& from, mockturtle::depth_view<Ntk>& to)
+{
+    from.foreach_node(
+        [&](const auto& n)
+        {
+            if (from.fanin_size(n) != 0)
+            {
+                to.set_level(n, from.level(n));
+            }
+        });
+}
+
+/**
  * @brief Copies a view onto an independent clone of its network.
  *
  * Native view copies share the network storage with their source, and depth/fanout copies also share their node maps,
@@ -172,17 +192,8 @@ std::unique_ptr<View> clone_view(const View& view)
         result->_storage = view.Ntk::clone()._storage;
         if constexpr (std::is_same_v<View, mockturtle::depth_view<Ntk>>)
         {
-            // update_levels() only reaches nodes in the transitive fanin of outputs.
             result->update_levels();
-            // The source's level map does not cover inputs created after its last gate.
-            view.foreach_node(
-                [&](const auto& n)
-                {
-                    if (view.fanin_size(n) != 0)
-                    {
-                        result->set_level(n, view.level(n));
-                    }
-                });
+            copy_gate_levels(view, *result);
         }
         else
         {
@@ -803,7 +814,16 @@ Preserves only combinational structure and does not capture augmented view metad
     nb::class_<DepthNtk, Ntk>(m, fmt::format("Depth{}", network_name).c_str(),
                               R"pb(Extends a network with depth information.)pb")
         .def(nb::init<>(), R"pb(Creates an empty depth view.)pb")
-        // The native constructor keeps node maps that point at ``ntk``.
+        // The native constructors keep node maps that point at ``ntk``.
+        .def(
+            "__init__",
+            [](DepthNtk* self, const DepthNtk& ntk)
+            {
+                new (self) DepthNtk(static_cast<const Ntk&>(ntk));
+                copy_gate_levels(ntk, *self);
+            },
+            nb::arg("ntk"), nb::keep_alive<1, 2>(),
+            R"pb(Creates a depth view sharing the storage and copying the levels of another. Use clone() for independence.)pb")
         .def(nb::init<const Ntk&>(), nb::arg("ntk"), nb::keep_alive<1, 2>(),
              R"pb(Creates a depth view sharing the network's storage. Use clone() for independence.)pb")
         .def("clone", &clone_view<Ntk, DepthNtk>, R"pb(Creates an independent copy.)pb")
