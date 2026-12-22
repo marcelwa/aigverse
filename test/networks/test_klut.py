@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import gc
+import pickle
 from typing import TYPE_CHECKING
 
 import pytest
@@ -166,6 +167,12 @@ def test_copies_are_independent(
         assert cloned.num_levels == 2
     if isinstance(cloned, FanoutKlut):
         assert cloned.fanouts(gate) == [cloned.po_at(1)]
+
+
+@pytest.mark.parametrize("view_type", [Klut, NamedKlut, DepthKlut, FanoutKlut])
+def test_pickling_is_not_supported(view_type: type[Klut], named_klut_basic: NamedKlut) -> None:
+    with pytest.raises(TypeError, match="cannot pickle"):
+        pickle.dumps(view_type(named_klut_basic))
 
 
 @pytest.mark.parametrize("view_type", [NamedKlut, DepthKlut, FanoutKlut])

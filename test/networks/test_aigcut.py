@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import copy
+from typing import Any
 
-from aigverse.networks import Aig, AigCut
+import pytest
+
+from aigverse.networks import Aig, AigCut, AigSignal
 
 
 def test_aigcut() -> None:
@@ -207,3 +210,20 @@ def test_aigcut_to_index_list() -> None:
     assert standalone_aig.num_gates == 1
     assert standalone_aig.num_pis == 2
     assert standalone_aig.num_pos == 1
+
+
+def test_aigcut_rejects_out_of_range_arguments(aig_with_single_and: tuple[Aig, AigSignal]) -> None:
+    aig, root = aig_with_single_and
+    bad_signal = AigSignal(aig.size, False)
+    bad_leaves: tuple[list[Any], ...] = ([aig.size], [2**64 - 1], [bad_signal])
+    for leaves in bad_leaves:
+        with pytest.raises(IndexError):
+            AigCut(aig, leaves, root)
+    with pytest.raises(IndexError):
+        AigCut(aig, aig.pis(), bad_signal)
+
+    cut = AigCut(aig, aig.pis(), root)
+    with pytest.raises(IndexError):
+        cut.index_to_node(cut.size)
+    with pytest.raises(IndexError):
+        cut.node_to_index(aig.size)
