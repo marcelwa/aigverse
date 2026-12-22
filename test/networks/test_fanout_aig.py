@@ -44,10 +44,11 @@ def test_fanout_aig_clone_and_copy_preserve_wrapper_type(
     assert len(aig.fanouts(aig.get_node(gate0))) == 1
 
     source = aig.clone()
-    detached = (source.clone(), FanoutAig(source))
+    cloned = source.clone()
     del source
+    view = FanoutAig(aig.clone())
     gc.collect()
-    for candidate in detached:
+    for candidate in (cloned, view):
         candidate.create_po(candidate.create_and(gate0, ~candidate.make_signal(candidate.pi_at(2))))
         assert len(candidate.fanouts(candidate.get_node(gate0))) == 2
 
