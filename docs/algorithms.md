@@ -298,7 +298,7 @@ structurally valid AIG.
 {py:func}`~aigverse.algorithms.lut_mapping` maps a combinational AIG to a fresh
 {py:class}`~aigverse.networks.Klut`. A `NamedAig` produces a `NamedKlut` with its network name, primary-input
 names, output names, and interface order preserved. The original network is unchanged; depth and fanout AIG
-views are accepted, while `SequentialAig` is rejected.
+views are accepted, while networks with registers are rejected.
 
 ```{code-cell} ipython3
 from aigverse.algorithms import convert_klut_to_aig, equivalence_checking, lut_mapping

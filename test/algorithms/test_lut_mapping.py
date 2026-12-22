@@ -146,27 +146,29 @@ def test_mapping_rejects_invalid_controls(simple_and_aig: Aig, options: dict[str
 
 
 def test_mapping_rejects_sequential_input() -> None:
-    """Test that sequential networks are rejected."""
+    """Test that networks with registers are rejected."""
+    ntk = SequentialAig()
+    ntk.create_ri(ntk.create_ro())
     with pytest.raises(ValueError, match="combinational"):
-        lut_mapping(SequentialAig())
+        lut_mapping(ntk)
 
 
 def test_controls_reach_the_engines() -> None:
     """Test that every engine and depth control changes the result in its documented direction."""
-    multiplier = ripple_carry_multiplier(6)
+    multiplier = ripple_carry_multiplier(7)
 
     def gates_and_depth(**options: Any) -> tuple[int, int]:
         mapped = lut_mapping(multiplier, **options)
         return mapped.num_gates, DepthKlut(mapped).num_levels
 
     fast_gates, fast_depth = gates_and_depth()
-    relaxed_gates, relaxed_depth = gates_and_depth(required_delay=10)
+    relaxed_gates, relaxed_depth = gates_and_depth(required_delay=8)
     area_gates, _ = gates_and_depth(area_oriented_mapping=True)
     classic_gates, windowed_gates, sat_gates = (
         gates_and_depth(algorithm=algorithm)[0] for algorithm in ("classic", "sat_windowed", "sat")
     )
 
-    assert fast_depth < relaxed_depth <= 10
+    assert fast_depth < relaxed_depth <= 8
     assert relaxed_gates < fast_gates
     assert area_gates < fast_gates
     assert sat_gates < windowed_gates < classic_gates

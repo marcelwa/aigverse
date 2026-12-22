@@ -163,7 +163,7 @@ Returns:
     An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
 
 Raises:
-    ValueError: If the input is sequential, a control is out of range, or controls are incompatible.)pb");
+    ValueError: If the input has registers, a control is out of range, or controls are incompatible.)pb");
 }
 }  // namespace
 
