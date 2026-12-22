@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from aigverse.algorithms import aig_resubstitution
 from aigverse.networks import Aig, DepthAig
 
 if TYPE_CHECKING:
@@ -83,12 +84,14 @@ def test_depth_aig_clone_and_copy_preserve_wrapper_type(depth_aig_single_and: tu
     assert aig.num_levels == 1
     assert aig.num_pos == 1
 
-    # Copies and views must stay valid after the source is released.
+    # Copies must outlive their source; views keep theirs alive.
     source = aig.clone()
-    detached = (source.clone(), DepthAig(source))
+    cloned = source.clone()
     del source
+    view = DepthAig(aig.clone())
     gc.collect()
-    for candidate in detached:
+    for candidate in (cloned, view):
+        assert candidate.level(dangling) == 2
         candidate.create_po(candidate.create_and(gate, ~candidate.make_signal(candidate.pi_at(1))))
         assert candidate.num_levels == 2
 
@@ -113,6 +116,18 @@ def test_depth_aig_covers_nodes_outside_output_cones() -> None:
     assert depth.level(depth.get_node(cone)) == 2
     depth.create_po(cone)
     assert depth.num_levels == 2
+
+
+def test_depth_aig_levels_rewired_dangling_gates() -> None:
+    aig = Aig()
+    a, b, c = (aig.create_pi() for _ in range(3))
+    top = aig.create_and(aig.create_and(~aig.create_and(~a, ~b), ~b), c)
+
+    # The replacement fanin of the dangling gate is created after it.
+    aig_resubstitution(aig, inplace=True)
+
+    assert any(aig.get_node(f) > aig.get_node(top) for f in aig.fanins(aig.get_node(top)))
+    assert DepthAig(aig).level(aig.get_node(top)) == 2
 
 
 def test_depth_aig_new_nodes_have_no_stale_metadata(depth_aig_single_and: tuple[DepthAig, AigSignal]) -> None:

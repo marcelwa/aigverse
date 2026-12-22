@@ -13,6 +13,7 @@
 #include <nanobind/stl/string.h>    // NOLINT(misc-include-cleaner)
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -51,13 +52,18 @@ klut map_luts(const aig& ntk, const std::string& algorithm, const uint32_t cut_s
         throw nb::value_error("area_oriented_mapping, required_delay, recompute_cuts, and compute_truth are supported "
                               "only by algorithm='heuristic'");
     }
+    // The SAT solver takes a signed limit.
+    if (conflict_limit > std::numeric_limits<int32_t>::max())
+    {
+        throw nb::value_error("conflict_limit must be less than 2**31");
+    }
     if (area_oriented_mapping && required_delay != 0)
     {
         throw nb::value_error("required_delay requires area_oriented_mapping=False");
     }
 
     auto cleaned = mockturtle::cleanup_dangling(ntk);
-    if (heuristic && cleaned.num_gates() != 0)
+    if (heuristic)
     {
         mockturtle::lut_map_params ps{};
         ps.cut_enumeration_ps.cut_size             = cut_size;
@@ -76,32 +82,30 @@ klut map_luts(const aig& ntk, const std::string& algorithm, const uint32_t cut_s
     }
 
     // SAT recovery needs the AIG's structural cuts, so the LUTs are materialized last.
-    mockturtle::mapping_view<aig> mapping(cleaned);
-    if (cleaned.num_gates() != 0)
-    {
-        mockturtle::lut_mapping_params ps{};
-        ps.cut_enumeration_ps.cut_size = cut_size;
-        // The engine reserves one retained cut for the node itself.
-        ps.cut_enumeration_ps.cut_limit = cut_limit + 1;
-        // Native rounds include initialization.
-        ps.rounds     = area_flow_rounds + 1;
-        ps.rounds_ela = ela_rounds.value_or(ps.rounds_ela);
-        ps.verbose    = verbose;
-        mockturtle::lut_mapping(mapping, ps);
+    mockturtle::mapping_view<aig>  mapping(cleaned);
+    mockturtle::lut_mapping_params ps{};
+    ps.cut_enumeration_ps.cut_size = cut_size;
+    // The engine reserves one retained cut for the node itself.
+    ps.cut_enumeration_ps.cut_limit = cut_limit + 1;
+    // Native rounds include initialization.
+    ps.rounds     = area_flow_rounds + 1;
+    ps.rounds_ela = ela_rounds.value_or(ps.rounds_ela);
+    ps.verbose    = verbose;
+    mockturtle::lut_mapping(mapping, ps);
 
-        mockturtle::satlut_mapping_params recovery{};
-        recovery.cut_enumeration_ps = ps.cut_enumeration_ps;
-        recovery.conflict_limit     = conflict_limit;
-        recovery.verbose            = verbose;
-        if (windowed)
-        {
-            mockturtle::satlut_mapping(mapping, window_size, recovery);
-        }
-        else if (sat)
-        {
-            mockturtle::satlut_mapping(mapping, recovery);
-        }
+    mockturtle::satlut_mapping_params recovery{};
+    recovery.cut_enumeration_ps = ps.cut_enumeration_ps;
+    recovery.conflict_limit     = conflict_limit;
+    recovery.verbose            = verbose;
+    if (windowed)
+    {
+        mockturtle::satlut_mapping(mapping, window_size, recovery);
     }
+    else if (sat)
+    {
+        mockturtle::satlut_mapping(mapping, recovery);
+    }
+
     const auto mapped = mockturtle::collapse_mapped_network<klut>(mapping);
     if (!mapped)
     {
@@ -149,8 +153,9 @@ Args:
     ela_rounds: Exact local area passes. Defaults to 2 for heuristic, 1 otherwise.
     verbose: Whether to print native progress information.
     area_oriented_mapping: Heuristic only; optimize area instead of depth.
-    required_delay: Heuristic only; depth to trade for area, or 0 for the minimum depth.
-        Requires delay-oriented mapping.
+    required_delay: Heuristic only; target depth up to which delay is traded for area, or 0 for the
+        minimum depth. Requires delay-oriented mapping. The engine does not count one-input LUTs, so the
+        result can be deeper, and it prints a warning if the target is unreachable.
     area_share_rounds: Heuristic only; backward area-sharing passes. Ignored otherwise.
     recompute_cuts: Heuristic only; recompute cuts at each pass.
     compute_truth: Heuristic only; use cut truth tables to drop inputs a cut does not depend on.

@@ -582,9 +582,6 @@ class FanoutAig(Aig):
     def __init__(self, ntk: Aig) -> None:
         """Creates a fanout view sharing the network's storage. Use clone() for independence."""
 
-    def update_fanout(self) -> None:
-        """Recomputes fanout lists."""
-
     def fanouts(self, n: int) -> list[int]:
         """Returns the gate fanouts of node ``n``; primary outputs are excluded."""
 
@@ -939,12 +936,6 @@ class Klut:
     def create_le(self, a: int, b: int) -> int:
         """Creates a LUT computing a <= b."""
 
-    def is_function(self, n: int) -> bool:
-        """Returns whether the node is a LUT gate."""
-
-    def constant_value(self, n: int) -> bool:
-        """Returns the Boolean value of a constant node."""
-
     def clone(self) -> Klut:
         """Creates an independent copy."""
 
@@ -1191,9 +1182,6 @@ class FanoutKlut(Klut):
     @overload
     def __init__(self, ntk: Klut) -> None:
         """Creates a fanout view sharing the network's storage. Use clone() for independence."""
-
-    def update_fanout(self) -> None:
-        """Recomputes fanout lists."""
 
     def fanouts(self, n: int) -> list[int]:
         """Returns the gate fanouts of node ``n``; primary outputs are excluded."""

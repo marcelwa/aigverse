@@ -136,6 +136,7 @@ def test_classic_and_sat_controls(mapping_aig: NamedAig, algorithm: Algorithm) -
         {"algorithm": "classic", "required_delay": 1},
         {"algorithm": "sat", "recompute_cuts": False},
         {"algorithm": "sat", "compute_truth": True},
+        {"algorithm": "sat", "conflict_limit": 2**31},
         {"area_oriented_mapping": True, "required_delay": 1},
     ],
 )
@@ -172,3 +173,21 @@ def test_controls_reach_the_engines() -> None:
     assert relaxed_gates < fast_gates
     assert area_gates < fast_gates
     assert sat_gates < windowed_gates < classic_gates
+
+
+@pytest.mark.parametrize(
+    ("algorithm", "option", "values"),
+    [
+        ("classic", "area_flow_rounds", (0, 1, 2)),
+        ("classic", "ela_rounds", (0, 1, 3)),
+        ("sat_windowed", "window_size", (1, 8, 32)),
+        ("sat", "conflict_limit", (1, 10000)),
+    ],
+)
+def test_more_effort_reduces_area(algorithm: Algorithm, option: str, values: tuple[int, ...]) -> None:
+    """Test that each effort control reaches its engine."""
+    multiplier = ripple_carry_multiplier(6)
+    options: list[dict[str, Any]] = [{option: value} for value in values]
+    gates = [lut_mapping(multiplier, algorithm=algorithm, **o).num_gates for o in options]
+
+    assert gates == sorted(set(gates), reverse=True)

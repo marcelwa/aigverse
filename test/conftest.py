@@ -68,7 +68,7 @@ def named_klut_basic() -> NamedKlut:
         The named k-LUT network.
     """
     ntk = NamedKlut()
-    ntk.set_network_name("top")
+    ntk.set_network_name("conjunction")
     a = ntk.create_pi("a")
     b = ntk.create_pi("b")
     ntk.create_po(ntk.create_and(a, b), "out")

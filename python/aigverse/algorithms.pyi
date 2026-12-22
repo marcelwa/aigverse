@@ -344,8 +344,9 @@ def lut_mapping(
         ela_rounds: Exact local area passes. Defaults to 2 for heuristic, 1 otherwise.
         verbose: Whether to print native progress information.
         area_oriented_mapping: Heuristic only; optimize area instead of depth.
-        required_delay: Heuristic only; depth to trade for area, or 0 for the minimum depth.
-            Requires delay-oriented mapping.
+        required_delay: Heuristic only; target depth up to which delay is traded for area, or 0 for the
+            minimum depth. Requires delay-oriented mapping. The engine does not count one-input LUTs, so the
+            result can be deeper, and it prints a warning if the target is unreachable.
         area_share_rounds: Heuristic only; backward area-sharing passes. Ignored otherwise.
         recompute_cuts: Heuristic only; recompute cuts at each pass.
         compute_truth: Heuristic only; use cut truth tables to drop inputs a cut does not depend on.
@@ -391,8 +392,9 @@ def lut_mapping(
         ela_rounds: Exact local area passes. Defaults to 2 for heuristic, 1 otherwise.
         verbose: Whether to print native progress information.
         area_oriented_mapping: Heuristic only; optimize area instead of depth.
-        required_delay: Heuristic only; depth to trade for area, or 0 for the minimum depth.
-            Requires delay-oriented mapping.
+        required_delay: Heuristic only; target depth up to which delay is traded for area, or 0 for the
+            minimum depth. Requires delay-oriented mapping. The engine does not count one-input LUTs, so the
+            result can be deeper, and it prints a warning if the target is unreachable.
         area_share_rounds: Heuristic only; backward area-sharing passes. Ignored otherwise.
         recompute_cuts: Heuristic only; recompute cuts at each pass.
         compute_truth: Heuristic only; use cut truth tables to drop inputs a cut does not depend on.
@@ -418,5 +420,6 @@ def convert_klut_to_aig(ntk: aigverse.networks.Klut) -> aigverse.networks.Aig:
         ntk: The input k-LUT network, which is left unchanged.
 
     Returns:
-        An Aig, or NamedAig for NamedKlut, preserving primary input/output order and names.
+        An Aig, or NamedAig for NamedKlut, preserving primary input/output order and names. Names of
+        internal gates are dropped.
     """

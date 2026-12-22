@@ -20,10 +20,10 @@ void bind_conversion(nanobind::module_& m)
         {
             const auto                         snapshot = clone_network(ntk);
             const nanobind::gil_scoped_release release{};
-            auto                               result = mockturtle::convert_klut_to_graph<Result>(snapshot);
+            // Converting without names keeps gates that reduce to wires from renaming the inputs they forward.
+            auto result = mockturtle::convert_klut_to_graph<Result>(static_cast<const klut&>(snapshot));
             if constexpr (std::is_same_v<Result, named_aig>)
             {
-                // A gate that reduces to a primary input overwrites its name during the conversion.
                 mockturtle::restore_pio_names_by_order(snapshot, result);
                 mockturtle::restore_network_name(snapshot, result);
             }
@@ -36,7 +36,8 @@ Args:
     ntk: The input k-LUT network, which is left unchanged.
 
 Returns:
-    An Aig, or NamedAig for NamedKlut, preserving primary input/output order and names.)pb");
+    An Aig, or NamedAig for NamedKlut, preserving primary input/output order and names. Names of
+    internal gates are dropped.)pb");
 }
 }  // namespace
 
