@@ -30,8 +30,8 @@ NetworkT = TypeVar("NetworkT", bound=Aig | Klut)
 _INPUT_FILE = "in.aig"
 _OUTPUT_FILE = "out.aig"
 
-# A name that `write_blif` accepts and BLIF reads back as one token.
-_BLIF_NAME = re.compile(r"[^\0-\x20\x7f#\\]+")
+# A name that BLIF reads back as one token and ABC does not give to an internal node.
+_BLIF_NAME = re.compile(r"(?!new_n\d+\Z)[^\0-\x20\x7f#\\]+")
 
 # Extra seconds granted to the process on top of a budget ABC was given itself.
 # ABC needs to write its result out after its internal limit expires, and killing
@@ -257,13 +257,13 @@ def _check_blif_names(ntk: NamedAig | NamedKlut) -> None:
     pis: list[Any] = [ntk.make_signal(node) for node in ntk.pis()]
     named = [(ntk.get_name(signal), signal) for signal in pis if ntk.has_name(signal)]
     named += [(ntk.get_output_name(i), signal) for i, signal in enumerate(ntk.pos()) if ntk.has_output_name(i)]
-    # `write_blif` names the constants itself.
-    signals: dict[str, Any] = {"new_n0": ntk.get_constant(False), "new_n1": ntk.get_constant(True)}
+    signals: dict[str, Any] = {}
     for name, signal in named:
         if not _BLIF_NAME.fullmatch(name) or signals.setdefault(name, signal) != signal:
             msg = (
                 f"BLIF cannot carry the interface name {name!r}: names must be nonempty, free of "
-                "whitespace, control characters, '#' and '\\', and must not label two signals"
+                "whitespace, control characters, '#' and '\\', unlike ABC's own 'new_n<number>', "
+                "and must not label two signals"
             )
             raise ValueError(msg)
 
@@ -517,8 +517,8 @@ def run_script(
     :data:`~aigverse.abc.SCRIPTS`). The ``&``-prefixed commands of ABC9 operate
     on a separate store, the GIA, which stays empty in that mode -- a script such
     as ``"&syn2"`` fails with *there is no AIG* unless it starts with ``&get``.
-    Set ``gia=True`` to load AIG input straight into the GIA with ``&read``;
-    LUT input uses ``read_blif; &get -m -n`` to preserve its mapping and names.
+    Set ``gia=True`` to load AIG input into the GIA. LUT input keeps its mapping
+    there, for which ABC supports LUTs of at most 12 inputs.
 
     ``commands`` must not contain the read and write steps; they are added
     automatically. Only commands the resolved ABC binary knows are valid --
@@ -552,8 +552,8 @@ def run_script(
         ValueError: If the selector is invalid, LUT output is requested for a
             sequential network, no command was given, the GIA store cannot
             represent a register's reset value, or a name in a transfer through
-            BLIF is empty, contains whitespace, ``#``, or a backslash, or labels
-            two different signals.
+            BLIF is empty, contains whitespace, ``#``, or a backslash, has ABC's
+            internal form ``new_n<number>``, or labels two different signals.
         AbcNotFoundError: If no ABC executable could be located.
         AbcTimeoutError: If ABC did not terminate within ``timeout`` seconds.
         AbcExecutionError: If ABC reported an error or produced no usable output.
@@ -580,7 +580,10 @@ def run_script(
             read_cmd = "read_blif in.blif" + ("; &get -m -n" if gia else "")
         else:
             write_aiger(ntk, directory / _INPUT_FILE)
-            read_cmd = f"{'&read' if gia else 'read_aiger'} {_INPUT_FILE}"
+            read_cmd = f"read_aiger {_INPUT_FILE}"
+            if gia:
+                # `&read` drops the names of a partially named network, `&get` completes them.
+                read_cmd = f"{read_cmd}; &get -n" if isinstance(ntk, NamedAig) else f"&read {_INPUT_FILE}"
         if output_type == "klut":
             output_file = "out.blif"
             write_cmd = ("&put; " if gia else "") + f"write_blif {output_file}"
@@ -615,7 +618,7 @@ def run_script(
             reader = read_aiger_into_sequential_aig if sequential else read_aiger_into_aig
         try:
             result = reader(result_path)
-        except RuntimeError as exc:
+        except (RuntimeError, ValueError) as exc:
             msg = f"could not read the network ABC produced: {exc}"
             raise AbcExecutionError(msg, binary=str(executable), command=script, output=output) from exc
 

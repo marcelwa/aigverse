@@ -66,8 +66,8 @@ def test_mapping_round_trip(namespace: ModuleType, named_klut_basic: NamedKlut, 
 @pytest.mark.usefixtures("abc_available")
 @pytest.mark.parametrize("mapper", [abc.if_, abc.gia.if_], ids=["classic", "gia"])
 def test_mapping_named_return_types(mapper: abc.If | abc.gia.If, named_klut_basic: NamedKlut) -> None:
-    """Names resembling ABC-generated identifiers survive mapping."""
-    named_klut_basic.set_name(named_klut_basic.pi_at(0), "new_n3")
+    """Names resembling generated identifiers survive mapping."""
+    named_klut_basic.set_name(named_klut_basic.pi_at(0), "n3")
     named_klut_basic.set_name(named_klut_basic.pi_at(1), "pi0")
     named_klut_basic.set_output_name(0, "n1")
     named_klut_basic.create_po(named_klut_basic.po_at(0), "po0")
@@ -75,7 +75,7 @@ def test_mapping_named_return_types(mapper: abc.If | abc.gia.If, named_klut_basi
     mapped: NamedKlut = mapper(algorithms.convert_klut_to_aig(named_klut_basic))
     remapped: NamedKlut = mapper(named_klut_basic)
     for result in (mapped, remapped):
-        assert [result.get_name(n) for n in result.pis()] == ["new_n3", "pi0"]
+        assert [result.get_name(n) for n in result.pis()] == ["n3", "pi0"]
         assert [result.get_output_name(i) for i in range(result.num_pos)] == ["n1", "po0", "[0]"]
         assert algorithms.simulate(result) == algorithms.simulate(named_klut_basic)
 
@@ -192,7 +192,7 @@ def test_output_selector_is_checked_before_discovery(
         ("u#v", "o"),
         ("u\\", "o"),
         ("u\x7f", "o"),
-        ("new_n1", "o"),
+        ("new_n12", "o"),
         ("a", "o"),
         ("u", "o p"),
         ("u", "a"),
@@ -233,6 +233,16 @@ def test_lut_output_reports_invalid_blif(namespace: ModuleType, and_aig: Aig, mo
     monkeypatch.setattr(subprocess, "run", corrupt)
     with pytest.raises(abc.AbcExecutionError, match="could not read"):
         namespace.run_script(and_aig, "if", output_type="klut", binary=sys.executable)
+
+
+@pytest.mark.usefixtures("abc_available")
+def test_lut_output_too_wide_to_read_fails_in_place(and_aig: Aig) -> None:
+    """A LUT beyond the supported fanin fails its own batch item only."""
+    wide = Aig()
+    wide.create_po(wide.create_nary_and([wide.create_pi() for _ in range(33)]))
+    failed, mapped = abc.run_many([wide, and_aig], "collapse", output_type="klut", return_exceptions=True)
+    assert isinstance(failed, abc.AbcExecutionError)
+    assert isinstance(mapped, Klut)
 
 
 def test_failed_mapping_cannot_return_a_stale_network(
