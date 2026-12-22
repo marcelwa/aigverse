@@ -129,9 +129,8 @@ result = abc.run_script(aig, "&syn2", gia=True)
 print(f"{aig.num_gates} -> {result.num_gates} AND gates")
 ```
 
-The two stores can also be bridged inside a single script with `&get` and `&put`. Plain
-`&get` drops I/O names; the bridge itself passes `&get -n` for LUT input, and `gia=True`
-carries names either way.
+The two stores can also be bridged inside a single script with `&get` and `&put`, but
+those do not carry I/O names across, whereas `gia=True` does.
 
 ### The `gia` namespace
 
@@ -306,8 +305,8 @@ belong to {py:func}`~aigverse.abc.gia.run_many`, and handing them to the classic
 
 `abc.if_` and `abc.gia.if_` map a combinational AIG or k-LUT network to a `Klut`, or to a
 `NamedKlut` with input and output names and order preserved, leaving the source unchanged.
-A network with repeated output labels, or with neither inputs nor outputs, fails with
-`AbcExecutionError`.
+Names that BLIF cannot represent, such as those containing whitespace or `#`, raise a
+`ValueError`.
 
 ```{code-cell} ipython3
 mapped = abc.if_(aig, cut_size=6, cut_limit=8)

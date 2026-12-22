@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shlex
 import subprocess
 import tempfile
@@ -19,7 +20,7 @@ from ._errors import AbcExecutionError, AbcTimeoutError
 if TYPE_CHECKING:
     import os
     from collections.abc import Sequence
-    from typing import Literal
+    from typing import Any, Literal
 
 __all__ = ["Command", "CommandWrapper", "run_commands", "run_script"]
 
@@ -28,6 +29,9 @@ NetworkT = TypeVar("NetworkT", bound=Aig | Klut)
 
 _INPUT_FILE = "in.aig"
 _OUTPUT_FILE = "out.aig"
+
+# A name that `write_blif` accepts and BLIF reads back as one token.
+_BLIF_NAME = re.compile(r"[^\0-\x20\x7f#\\]+")
 
 # Extra seconds granted to the process on top of a budget ABC was given itself.
 # ABC needs to write its result out after its internal limit expires, and killing
@@ -244,6 +248,29 @@ def check_gia_supported(ntk: Aig) -> None:
             raise ValueError(msg)
 
 
+def _check_blif_names(ntk: NamedAig | NamedKlut) -> None:
+    """Rejects interface names BLIF cannot carry, which ABC may misread silently.
+
+    Args:
+        ntk: The network to transfer as BLIF in either direction.
+
+    Raises:
+        ValueError: If a name is not a single BLIF token or labels two signals.
+    """
+    pis: list[Any] = [ntk.make_signal(node) for node in ntk.pis()]
+    named = [(ntk.get_name(signal), signal) for signal in pis if ntk.has_name(signal)]
+    named += [(ntk.get_output_name(i), signal) for i, signal in enumerate(ntk.pos()) if ntk.has_output_name(i)]
+    # `write_blif` names the constants itself.
+    signals: dict[str, Any] = {"new_n0": ntk.get_constant(False), "new_n1": ntk.get_constant(True)}
+    for name, signal in named:
+        if not _BLIF_NAME.fullmatch(name) or signals.setdefault(name, signal) != signal:
+            msg = (
+                f"BLIF cannot carry the interface name {name!r}: names must be nonempty, free of "
+                "whitespace, control characters, '#' and '\\', and must not label two signals"
+            )
+            raise ValueError(msg)
+
+
 def check_transfer(ntk: Aig | Klut, output_type: Literal["aig", "klut"], *, gia: bool) -> None:
     """Validates a network and its requested transfer representation.
 
@@ -254,31 +281,23 @@ def check_transfer(ntk: Aig | Klut, output_type: Literal["aig", "klut"], *, gia:
 
     Raises:
         TypeError: If the input is neither an AIG nor a k-LUT network.
-        ValueError: If LUT output was requested for a sequential network or the
+        ValueError: If the selector is invalid, LUT output was requested for a
+            sequential network, an interface name does not survive BLIF, or the
             GIA store cannot represent a register's reset.
     """
+    if output_type not in {"aig", "klut"}:
+        msg = "output_type must be 'aig' or 'klut'"
+        raise ValueError(msg)
     if not isinstance(ntk, (Aig, Klut)):
         msg = f"expected an Aig or Klut, got {type(ntk).__name__}"
         raise TypeError(msg)
     if output_type == "klut" and isinstance(ntk, SequentialAig):
         msg = "LUT output requires a combinational network"
         raise ValueError(msg)
+    if isinstance(ntk, NamedKlut) or (output_type == "klut" and isinstance(ntk, NamedAig)):
+        _check_blif_names(ntk)
     if gia and isinstance(ntk, Aig):
         check_gia_supported(ntk)
-
-
-def check_output_type(output_type: Literal["aig", "klut"]) -> None:
-    """Validates the representation selector, including for an empty batch.
-
-    Args:
-        output_type: The requested output representation.
-
-    Raises:
-        ValueError: If the selector is not ``'aig'`` or ``'klut'``.
-    """
-    if not isinstance(output_type, str) or output_type not in {"aig", "klut"}:
-        msg = "output_type must be 'aig' or 'klut'"
-        raise ValueError(msg)
 
 
 def run_aig_script(
@@ -521,9 +540,8 @@ def run_script(
             no ``abc.rc`` is read and results do not depend on the local install.
             A resource file registered with :func:`~aigverse.abc.set_abc_rc` is
             loaded regardless, making its aliases available.
-        gia: If ``True``, load into ABC9's GIA store. AIG input uses ``&read``;
-            LUT input uses ``read_blif; &get -m -n`` to retain mapping and names.
-            LUT output uses ``&put; write_blif``; AIG output uses ``&write``.
+        gia: If ``True``, transfer through ABC9's GIA store instead of the classic
+            one, so that ``&``-prefixed commands operate on the network.
         verbose: If ``True``, print everything ABC wrote. This is the captured
             output, not ABC's own ``-v`` reporting -- that differs per command and
             is left to the caller to add to ``commands``.
@@ -535,13 +553,14 @@ def run_script(
     Raises:
         TypeError: If ``ntk`` is neither an ``Aig`` nor a ``Klut``.
         ValueError: If the selector is invalid, LUT output is requested for a
-            sequential network, no command was given, or the GIA store cannot
-            represent a register's reset value.
+            sequential network, no command was given, the GIA store cannot
+            represent a register's reset value, or a name in a transfer through
+            BLIF is empty, contains whitespace, ``#``, or a backslash, or labels
+            two different signals.
         AbcNotFoundError: If no ABC executable could be located.
         AbcTimeoutError: If ABC did not terminate within ``timeout`` seconds.
         AbcExecutionError: If ABC reported an error or produced no usable output.
     """
-    check_output_type(output_type)
     check_transfer(ntk, output_type, gia=gia)
     command = join_commands(commands)
 

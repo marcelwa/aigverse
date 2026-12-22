@@ -8,7 +8,7 @@ from concurrent.futures import ALL_COMPLETED, FIRST_EXCEPTION, ThreadPoolExecuto
 from typing import TYPE_CHECKING, overload
 
 from ._errors import AbcError
-from ._runner import AigT, NetworkT, check_output_type, check_transfer, join_commands, resolve_binary, run_script
+from ._runner import AigT, NetworkT, check_transfer, join_commands, resolve_binary, run_script
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
@@ -213,7 +213,7 @@ def run_many(
             ``True``, each failing network yields its :exc:`AbcError` in place of a
             result, so one bad design does not lose a whole sweep. Only an
             ``AbcError`` is captured: a ``TypeError`` from an unsupported network
-            type, a ``ValueError`` from an invalid script, and anything else that
+            type, a ``ValueError`` from an invalid script or name, and anything else that
             goes wrong are raised either way, because those are faults in the call
             rather than per-item ABC failures.
 
@@ -224,9 +224,9 @@ def run_many(
 
     Raises:
         TypeError: If an element is neither an ``Aig`` nor a ``Klut``.
-        ValueError: If the selector is invalid, LUT output is requested for a
-            sequential network, ``jobs`` is below 1, no command was given, or
-            the GIA store cannot represent a register's reset value.
+        ValueError: If the selector is invalid, ``jobs`` is below 1, no command was
+            given, or a network cannot be transferred, as for
+            :func:`~aigverse.abc.run_script`.
         AbcNotFoundError: If no ABC executable could be located. Resolution
             happens once before any network is run, so this is raised whatever
             ``return_exceptions`` says.
@@ -249,7 +249,6 @@ def run_many(
         does not -- ``run_commands`` keeps no handle on what it spawned, so ``timeout``
         is what bounds those.
     """
-    check_output_type(output_type)
     items = list(networks)
 
     # Everything the caller got wrong is reported before a single process starts,

@@ -168,7 +168,8 @@ class If(CommandWrapper):
             A ``NamedKlut`` for a named input, otherwise a ``Klut``.
 
         Raises:
-            ValueError: If an option is invalid or the input is sequential.
+            ValueError: If an option is invalid, the input is sequential, or BLIF
+                cannot represent its names; see :func:`~aigverse.abc.run_script`.
         """
         command = self.cmd(
             cut_size=cut_size,

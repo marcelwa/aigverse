@@ -1391,9 +1391,8 @@ def run_script(
 
     Raises:
         TypeError: If ``ntk`` is neither an ``Aig`` nor a ``Klut``.
-        ValueError: If the selector is invalid, LUT output is requested for a
-            sequential network, no command was given, or a register's reset
-            value is undefined.
+        ValueError: If the selector is invalid, no command was given, or the
+            network cannot be transferred, as for :func:`~aigverse.abc.run_script`.
         AbcNotFoundError: If no ABC executable could be located.
         AbcTimeoutError: If ABC did not terminate within ``timeout`` seconds.
         AbcExecutionError: If ABC reported an error or produced no usable output.
@@ -1552,9 +1551,9 @@ def run_many(
 
     Raises:
         TypeError: If an element is neither an ``Aig`` nor a ``Klut``.
-        ValueError: If the selector is invalid, LUT output is requested for a
-            sequential network, ``jobs`` is below 1, no command was given, or a
-            register's reset value is undefined.
+        ValueError: If the selector is invalid, ``jobs`` is below 1, no command was
+            given, or a network cannot be transferred, as for
+            :func:`~aigverse.abc.run_script`.
         AbcNotFoundError: If no ABC executable could be located.
         AbcTimeoutError: If ABC did not terminate within ``timeout`` seconds for
             some network and ``return_exceptions`` is not set.
