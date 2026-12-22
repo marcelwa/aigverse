@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from aigverse.algorithms import aig_resubstitution
 from aigverse.networks import Aig, DepthAig
 
 if TYPE_CHECKING:
@@ -113,6 +114,18 @@ def test_depth_aig_covers_nodes_outside_output_cones() -> None:
     assert depth.level(depth.get_node(cone)) == 2
     depth.create_po(cone)
     assert depth.num_levels == 2
+
+
+def test_depth_aig_levels_rewired_dangling_gates() -> None:
+    aig = Aig()
+    a, b, c = (aig.create_pi() for _ in range(3))
+    top = aig.create_and(aig.create_and(~aig.create_and(~a, ~b), ~b), c)
+
+    # The replacement fanin of the dangling gate is created after it.
+    aig_resubstitution(aig, inplace=True)
+
+    assert any(aig.get_node(f) > aig.get_node(top) for f in aig.fanins(aig.get_node(top)))
+    assert DepthAig(aig).level(aig.get_node(top)) == 2
 
 
 def test_depth_aig_new_nodes_have_no_stale_metadata(depth_aig_single_and: tuple[DepthAig, AigSignal]) -> None:
