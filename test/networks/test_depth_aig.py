@@ -84,12 +84,14 @@ def test_depth_aig_clone_and_copy_preserve_wrapper_type(depth_aig_single_and: tu
     assert aig.num_levels == 1
     assert aig.num_pos == 1
 
-    # Copies and views must stay valid after the source is released.
+    # Copies must outlive their source; views keep theirs alive.
     source = aig.clone()
-    detached = (source.clone(), DepthAig(source))
+    cloned = source.clone()
     del source
+    view = DepthAig(aig.clone())
     gc.collect()
-    for candidate in detached:
+    for candidate in (cloned, view):
+        assert candidate.level(dangling) == 2
         candidate.create_po(candidate.create_and(gate, ~candidate.make_signal(candidate.pi_at(1))))
         assert candidate.num_levels == 2
 
