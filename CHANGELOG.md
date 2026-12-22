@@ -16,6 +16,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Write correct AIGER files, and thus pass correct networks to ABC, for networks with inputs created after gates or
+  optimized in place, and raise `ValueError` for unpaired registers and unsupported names ([#663]) ([**@marcelwa**])
 - 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
   keep the source network of a depth or fanout view alive ([#641]) ([**@marcelwa**])
 - 🐛 Raise `IndexError` for out-of-range AIG nodes, signals, and interface indices instead of crashing or
@@ -305,6 +307,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#663]: https://github.com/marcelwa/aigverse/pull/663
 [#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
