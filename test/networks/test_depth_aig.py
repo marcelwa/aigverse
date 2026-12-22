@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from aigverse.networks import DepthAig
+from aigverse.networks import Aig, DepthAig
 
 if TYPE_CHECKING:
     from aigverse.networks import AigSignal
@@ -101,6 +101,31 @@ def test_depth_aig_clone_levels_fresh_inputs() -> None:
     cloned = aig.clone()
 
     assert not any(cloned.level(n) for n in cloned.nodes())
+
+
+def test_depth_aig_covers_nodes_outside_output_cones() -> None:
+    aig = Aig()
+    a, b, c = (aig.create_pi() for _ in range(3))
+    cone = aig.create_and(aig.create_and(a, b), c)
+
+    depth = DepthAig(aig)
+
+    assert depth.level(depth.get_node(cone)) == 2
+    depth.create_po(cone)
+    assert depth.num_levels == 2
+
+
+def test_depth_aig_new_nodes_have_no_stale_metadata(depth_aig_single_and: tuple[DepthAig, AigSignal]) -> None:
+    aig, gate = depth_aig_single_and
+    fresh = [aig.create_pi() for _ in range(2000)]
+
+    assert not any(aig.level(aig.get_node(pi)) for pi in fresh)
+    top = aig.create_and(gate, fresh[-1])
+    aig.create_po(top)
+    assert aig.num_levels == 2
+    assert not aig.is_on_critical_path(aig.get_node(top))
+    aig.update_levels()
+    assert aig.is_on_critical_path(aig.get_node(top))
 
 
 def test_depth_aig_out_of_range_node_raises(depth_aig_single_and: tuple[DepthAig, AigSignal]) -> None:

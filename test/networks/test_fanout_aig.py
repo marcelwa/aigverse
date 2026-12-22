@@ -52,6 +52,15 @@ def test_fanout_aig_clone_and_copy_preserve_wrapper_type(
         assert len(candidate.fanouts(candidate.get_node(gate0))) == 2
 
 
+def test_fanout_aig_fresh_inputs_have_no_fanouts() -> None:
+    aig = FanoutAig()
+    fresh = [aig.create_pi() for _ in range(3000)]
+
+    assert not any(aig.fanouts(aig.get_node(pi)) for pi in fresh)
+    gate = aig.create_and(fresh[0], fresh[-1])
+    assert aig.fanouts(aig.get_node(fresh[-1])) == [aig.get_node(gate)]
+
+
 def test_fanout_aig_out_of_range_node_raises(
     fanout_aig_branching: tuple[FanoutAig, AigSignal, AigSignal, AigSignal],
 ) -> None:

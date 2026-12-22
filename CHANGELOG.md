@@ -16,6 +16,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Report correct levels and fanouts for inputs and dangling gates in `DepthAig` and `FanoutAig` instead of reading
+  out of bounds, and check all name accessors and `po_index()` ([#PRNUM]) ([**@marcelwa**])
 - 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
   keep the source network of a depth or fanout view alive ([#641]) ([**@marcelwa**])
 - 🐛 Raise `IndexError` for out-of-range AIG nodes, signals, and interface indices instead of crashing or
@@ -305,6 +307,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#PRNUM]: https://github.com/marcelwa/aigverse/pull/PRNUM
 [#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635

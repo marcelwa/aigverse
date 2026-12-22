@@ -460,3 +460,9 @@ def test_aig_rejects_out_of_range_indices_and_clone_children(aig_with_single_and
     for source, children in ((aig.get_node(f), [f]), (aig.pi_at(0), [])):
         with pytest.raises(ValueError, match="one child per fanin"):
             aig.clone_node(aig, source, children)
+
+
+def test_aig_po_index_rejects_signals_without_output(aig_with_single_and: tuple[Aig, AigSignal]) -> None:
+    aig, f = aig_with_single_and
+    with pytest.raises(ValueError, match="primary output"):
+        aig.po_index(aig.create_and(f, ~aig.make_signal(aig.pi_at(0))))
