@@ -20,13 +20,12 @@ that ``preserve_levels=False`` reads as what it does.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final, overload
+from typing import TYPE_CHECKING, ClassVar, Final, overload
 
 from typing_extensions import override
 
 from ._options import check_option
-from ._runner import AigT, Command, CommandWrapper, run_aig_script
-from ._runner import run_script as _run_script
+from ._runner import AigT, Command, CommandWrapper, run_aig_script, run_script
 
 if TYPE_CHECKING:
     import os
@@ -55,6 +54,8 @@ class If(CommandWrapper):
     ABC strashes and balances k-LUT input before mapping; AIG input skips that
     preprocessing.
     """
+
+    _gia: ClassVar[bool] = False
 
     @staticmethod
     @override
@@ -177,7 +178,9 @@ class If(CommandWrapper):
             ela_rounds=ela_rounds,
             delay_relaxation=delay_relaxation,
         )
-        return _run_script(ntk, command, output_type="klut", timeout=timeout, verbose=verbose, binary=binary)
+        return run_script(
+            ntk, command, output_type="klut", gia=self._gia, timeout=timeout, verbose=verbose, binary=binary
+        )
 
 
 if_: Final[If] = If()

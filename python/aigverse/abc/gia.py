@@ -163,8 +163,10 @@ def _run(
     return run_aig_script(ntk, command, timeout=timeout, gia=True, verbose=verbose, binary=binary)
 
 
-class If(CommandWrapper):
+class If(ClassicIf):
     """Maps a combinational AIG or k-LUT network using ABC's ``&if`` command."""
+
+    _gia = True
 
     @staticmethod
     @override
@@ -209,84 +211,6 @@ class If(CommandWrapper):
             delay_relaxation=delay_relaxation,
         )
         return Command(f"&st; &{command}")
-
-    @overload
-    def __call__(
-        self,
-        ntk: NamedAig | NamedKlut,
-        *,
-        cut_size: int = ...,
-        cut_limit: int = ...,
-        area_oriented_mapping: bool = ...,
-        area_flow_rounds: int | None = ...,
-        ela_rounds: int | None = ...,
-        delay_relaxation: int | None = ...,
-        timeout: float | None = ...,
-        verbose: bool = ...,
-        binary: str | os.PathLike[str] | None = ...,
-    ) -> NamedKlut: ...
-
-    @overload
-    def __call__(
-        self,
-        ntk: Aig | Klut,
-        *,
-        cut_size: int = ...,
-        cut_limit: int = ...,
-        area_oriented_mapping: bool = ...,
-        area_flow_rounds: int | None = ...,
-        ela_rounds: int | None = ...,
-        delay_relaxation: int | None = ...,
-        timeout: float | None = ...,
-        verbose: bool = ...,
-        binary: str | os.PathLike[str] | None = ...,
-    ) -> Klut: ...
-
-    def __call__(
-        self,
-        ntk: Aig | Klut,
-        *,
-        cut_size: int = 6,
-        cut_limit: int = 8,
-        area_oriented_mapping: bool = False,
-        area_flow_rounds: int | None = None,
-        ela_rounds: int | None = None,
-        delay_relaxation: int | None = None,
-        timeout: float | None = None,
-        verbose: bool = False,
-        binary: str | os.PathLike[str] | None = None,
-    ) -> Klut:
-        """Maps a network into k-LUTs without changing its source.
-
-        Args:
-            ntk: A combinational AIG or k-LUT network.
-            cut_size: Maximum LUT inputs (2 through 32).
-            cut_limit: Maximum priority cuts per node (1 through 4095).
-            area_oriented_mapping: Optimize area instead of delay.
-            area_flow_rounds: Area-flow recovery iterations, or ``None`` for 1.
-            ela_rounds: Exact-area recovery iterations, or ``None`` for 2.
-            delay_relaxation: Delay relaxation percentage, or ``None`` for 0.
-            timeout: Seconds to wait for ABC to terminate, or ``None`` for no limit.
-            verbose: If ``True``, print everything ABC wrote.
-            binary: Overrides the resolved ABC executable for this call only.
-
-        Returns:
-            A ``NamedKlut`` for a named input, otherwise a ``Klut``.
-
-        Raises:
-            ValueError: If an option is invalid or the input is sequential.
-        """
-        command = self.cmd(
-            cut_size=cut_size,
-            cut_limit=cut_limit,
-            area_oriented_mapping=area_oriented_mapping,
-            area_flow_rounds=area_flow_rounds,
-            ela_rounds=ela_rounds,
-            delay_relaxation=delay_relaxation,
-        )
-        return _base_run_script(
-            ntk, command, output_type="klut", gia=True, timeout=timeout, verbose=verbose, binary=binary
-        )
 
 
 if_: Final[If] = If()
