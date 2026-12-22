@@ -1,7 +1,6 @@
 #pragma once
 
 #include "aigverse/clone.hpp"
-#include "aigverse/types.hpp"
 
 #include <fmt/format.h>
 #include <mockturtle/traits.hpp>
