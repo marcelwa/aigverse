@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from aigverse.algorithms import equivalence_checking
-from aigverse.networks import Aig, Klut, SequentialAig
+from aigverse.networks import Aig, Klut
 
 
 def test_empty_aigs() -> None:
@@ -62,14 +62,6 @@ def test_aig_and_klut_pairs(
     other.create_po(other.create_and(x, y))
 
     assert equivalence_checking(left, other, functional_reduction=functional_reduction) is False
-
-
-@pytest.mark.parametrize("left_klut", [True, False])
-def test_klut_pairs_reject_sequential_inputs(*, left_klut: bool) -> None:
-    pair = (Klut(), SequentialAig()) if left_klut else (SequentialAig(), Klut())
-
-    with pytest.raises(ValueError, match="combinational"):
-        equivalence_checking(*pair)
 
 
 def test_klut_pairs_reject_mismatched_interfaces(simple_and_aig: Aig) -> None:

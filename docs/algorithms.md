@@ -323,9 +323,9 @@ Choose the mapping engine with `algorithm`:
 | `"sat_windowed"`        | Classic seed followed by SAT area recovery in windows of original AIG gates.                  |
 
 `cut_size` ranges from 2 to 16 (default 6). `cut_limit` counts retained nontrivial cuts per node, at most 31 for
-heuristic and 24 otherwise. Heuristic-only controls default to `None` and are rejected for other engines. SAT modes
-take `conflict_limit` per solve, and `sat_windowed` takes `window_size` in original AIG gates. Larger cuts and windows
-cost time and memory exponentially in LUT fanin. See {py:func}`~aigverse.algorithms.lut_mapping` for every control.
+heuristic and 24 otherwise. With the heuristic engine, `area_oriented_mapping=True` minimizes area regardless of depth,
+and `required_delay` trades depth for area up to a bound. SAT modes take `conflict_limit` per solve, and `sat_windowed`
+takes `window_size` in original AIG gates. Truth tables grow exponentially with `cut_size`. See {py:func}`~aigverse.algorithms.lut_mapping` for every control.
 
 The [native mapping documentation](https://mockturtle.readthedocs.io/en/latest/algorithms/lut_mapping.html),
 [priority-cut mapping paper](https://people.eecs.berkeley.edu/~alanmi/publications/2007/iccad07_map.pdf), and
@@ -334,7 +334,7 @@ provide background on these methods. Structural cut mapping is different from un
 
 {py:func}`~aigverse.algorithms.convert_klut_to_aig` resynthesizes a k-LUT network into an independent AIG,
 preserving a `NamedKlut`'s names in the resulting `NamedAig`. {py:func}`~aigverse.algorithms.cleanup_dangling` also
-accepts k-LUT networks and preserves `NamedKlut` names.
+accepts k-LUT networks and, as for AIGs, returns an unnamed network.
 
 ## Equivalence Checking
 

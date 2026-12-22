@@ -12,8 +12,8 @@ releases may include breaking changes.
 
 ### Added
 
-- ✨ Add unified heuristic, classic, and SAT LUT mapping, k-LUT simulation and cleanup, AIG conversion,
-  and cross-representation equivalence checking ([#590]) ([**@marcelwa**])
+- ✨ Add heuristic, classic, and SAT LUT mapping, k-LUT simulation, cleanup, and AIG conversion, and equivalence
+  checking between AIGs and k-LUT networks ([#590]) ([**@marcelwa**])
 - ✨ Add combinational k-LUT networks with named, depth, and fanout views and BLIF import/export
   ([#589]) ([**@marcelwa**])
 

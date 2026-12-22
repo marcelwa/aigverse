@@ -24,6 +24,19 @@ namespace aigverse
 namespace detail
 {
 
+static void check_num_inputs(const uint32_t num_pis)
+{
+    if (num_pis >= 32)
+    {
+        throw nanobind::value_error("full truth-table simulation requires fewer than 32 primary inputs");
+    }
+    if (num_pis > 16)
+    {
+        std::cout << "[w] trying to simulate a network with more than 16 inputs; this might take while and "
+                     "potentially cause memory issues\n";
+    }
+}
+
 template <typename Ntk>
 void simulation(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
 {
@@ -33,15 +46,7 @@ void simulation(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
         "simulate",
         [](const Ntk& ntk) -> std::vector<kitty::dynamic_truth_table>
         {
-            if (ntk.num_pis() >= 32)
-            {
-                throw nb::value_error("full truth-table simulation requires fewer than 32 primary inputs");
-            }
-            if (ntk.num_pis() > 16)
-            {
-                std::cout << "[w] trying to simulate a network with more than 16 inputs; this might take while and "
-                             "potentially cause memory issues\n";
-            }
+            check_num_inputs(ntk.num_pis());
 
             try
             {
@@ -73,15 +78,7 @@ Raises:
         "simulate_nodes",
         [](const Ntk& ntk) -> std::unordered_map<uint64_t, kitty::dynamic_truth_table>
         {
-            if (ntk.num_pis() >= 32)
-            {
-                throw nb::value_error("full truth-table simulation requires fewer than 32 primary inputs");
-            }
-            if (ntk.num_pis() > 16)
-            {
-                std::cout << "[w] trying to simulate a network with more than 16 inputs; this might take while and "
-                             "potentially cause memory issues\n";
-            }
+            check_num_inputs(ntk.num_pis());
 
             try
             {
