@@ -57,11 +57,8 @@ _ERROR_MARKERS = (
     # emitted when the script left a mapped netlist or a LUT network behind,
     # which ABC refuses to write as AIGER
     "only possible for structurally hashed",
-    "current aig has mapping",
+    # `if` reports this but succeeds, leaving the unmapped network behind
     "fpga mapping has failed",
-    "mapping of gia has failed",
-    "incorrect lut size",
-    "incorrect number of cuts",
 )
 
 

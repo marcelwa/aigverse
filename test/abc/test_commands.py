@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import inspect
 import sys
+from operator import attrgetter
 from typing import TYPE_CHECKING
 
 import pytest
 
+from aigverse import abc
 from aigverse.abc import (
     AbcExecutionError,
     Command,
@@ -32,7 +34,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from aigverse.networks import Aig
+    from aigverse.networks import Aig, NamedKlut
 
 # The fake-ABC shims rely on the executable bit, which does not carry over on Windows.
 requires_posix = pytest.mark.skipif(sys.platform == "win32", reason="the fake ABC shims rely on POSIX executable bits")
@@ -510,3 +512,22 @@ def test_a_wrapper_reprs_as_its_public_name(name: str) -> None:
     wrapper = _WRAPPERS[name]
     assert isinstance(wrapper, CommandWrapper)
     assert repr(wrapper) == f"aigverse.abc.{name}"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        *(name for name in _WRAPPERS if not name.endswith("if_")),
+        *("resyn", "resyn2", "resyn3", "resyn2rs", "compress", "compress2", "compress2rs", "dc2", "stats", "gia.stats"),
+    ],
+)
+def test_aig_only_functions_reject_klut_input(name: str, named_klut_basic: NamedKlut, tmp_path: Path) -> None:
+    """Only the mappers and the raw entry points take a k-LUT network.
+
+    Args:
+        name: The function's name below `aigverse.abc`.
+        named_klut_basic: A small k-LUT network.
+        tmp_path: Holds no ABC, so the rejection must come before discovery.
+    """
+    with pytest.raises(TypeError, match="expected an Aig, got NamedKlut"):
+        attrgetter(name)(abc)(named_klut_basic, binary=tmp_path / "missing")
