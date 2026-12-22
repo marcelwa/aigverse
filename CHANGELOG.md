@@ -16,6 +16,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
+  keep the source network of a depth or fanout view alive ([#641]) ([**@marcelwa**])
 - 🐛 Raise `IndexError` for out-of-range AIG nodes, signals, and interface indices instead of crashing or
   returning another node's data ([#640]) ([**@marcelwa**])
 - 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
@@ -303,6 +305,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
 [#609]: https://github.com/marcelwa/aigverse/pull/609
