@@ -2,7 +2,7 @@
 build-backend = "scikit_build_core.build"
 requires = [
     "nanobind~=3.1.0",
-    "scikit-build-core~=1.1.0",
+    "scikit-build-core~=1.2.0",
     "vcs-versioning~=2.6.0",
 ]
 
@@ -116,7 +116,7 @@ adapters = [
 ]
 build = [
     "nanobind~=3.1.0",
-    "scikit-build-core~=1.1.0",
+    "scikit-build-core~=1.2.0",
     "vcs-versioning~=2.6.0",
 ]
 coverage = [
@@ -129,8 +129,8 @@ cpp-lint = [
     # `clang-tidy` is the wheel that ships the binary -- pinned together so a local run
     # reports what `.github/workflows/cpp-linter.yml` reports. Bump them with the action.
     { include-group = "build" },
-    "clang-tidy==23.1.6",
-    "cpp-linter==1.16.1",
+    "clang-tidy==23.1.7",
+    "cpp-linter==2.0.0",
 ]
 examples = [
     # what the standalone PEP 723 scripts under examples/ declare inline. Kept in
@@ -204,6 +204,10 @@ cache-keys = [
     { file = "src/**/*.cpp" },
     { file = "python/**/*.py" },
 ]
+
+[tool.uv.dependency-groups]
+# Patched Soup Sieve releases require Python 3.11.5 or newer.
+docs = { requires-python = ">=3.11.5" }
 
 [tool.uv.sources]
 aigverse = { workspace = true }
