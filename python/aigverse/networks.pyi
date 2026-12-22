@@ -401,7 +401,7 @@ class Aig:
     def __getstate__(self) -> tuple[list[int]]:
         """Returns pickle state as an index-list tuple.
 
-        Preserves only combinational structure and does not capture augmented view metadata.
+        Preserves only combinational structure.
         """
 
     if TYPE_CHECKING:
@@ -531,6 +531,14 @@ class NamedAig(Aig):
     def __deepcopy__(self, memo: dict[int, Any]) -> NamedAig:
         """Returns an independent copy."""
 
+    @override
+    def __getstate__(self) -> NoReturn:
+        """Network views cannot be pickled."""
+
+    @override
+    def __setstate__(self, state: object) -> NoReturn:
+        """Network views cannot be restored from pickle state."""
+
 class DepthAig(Aig):
     """Extends a network with depth information."""
 
@@ -571,6 +579,14 @@ class DepthAig(Aig):
     def __deepcopy__(self, memo: dict[int, Any]) -> DepthAig:
         """Returns an independent copy."""
 
+    @override
+    def __getstate__(self) -> NoReturn:
+        """Network views cannot be pickled."""
+
+    @override
+    def __setstate__(self, state: object) -> NoReturn:
+        """Network views cannot be restored from pickle state."""
+
 class FanoutAig(Aig):
     """Extends a network with fanout information."""
 
@@ -596,6 +612,14 @@ class FanoutAig(Aig):
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> FanoutAig:
         """Returns an independent copy."""
+
+    @override
+    def __getstate__(self) -> NoReturn:
+        """Network views cannot be pickled."""
+
+    @override
+    def __setstate__(self, state: object) -> NoReturn:
+        """Network views cannot be restored from pickle state."""
 
 class AigCut:
     """Implements an isolated view on a single cut in a network.
@@ -815,6 +839,10 @@ class SequentialAig(Aig):
     @override
     def pi_index(self, n: int) -> int:
         """Returns PI index of node ``n``."""
+
+    @override
+    def po_index(self, s: AigSignal) -> int:
+        """Returns the first PO index driven by signal ``s``."""
 
     def ci_index(self, n: int) -> int:
         """Returns CI index of node ``n``."""

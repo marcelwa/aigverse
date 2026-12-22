@@ -25,6 +25,9 @@ releases may include breaking changes.
 
 - 🐛 Reject truth-table simulation of networks with 32 or more primary inputs with a `ValueError` ([#590])
   ([**@marcelwa**])
+- 🐛 Raise an error instead of crashing or returning a wrong index when `AigCut` or an index or register lookup receives
+  a node or signal that does not fit, no longer count register inputs in `po_index()` of a `SequentialAig`, and refuse
+  to pickle named, depth, and fanout views ([#662]) ([**@marcelwa**])
 - 🐛 Report correct levels and fanouts for inputs and dangling gates in `DepthAig`, `FanoutAig`, and
   `to_graph_tensors`, and raise an error from `po_index()` and all name accessors, including `has_name` and
   `set_output_name`, for signals and outputs that do not exist ([#660]) ([**@marcelwa**])
@@ -317,6 +320,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#662]: https://github.com/marcelwa/aigverse/pull/662
 [#660]: https://github.com/marcelwa/aigverse/pull/660
 [#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
