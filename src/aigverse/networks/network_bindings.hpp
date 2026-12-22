@@ -17,7 +17,6 @@
 #include <memory>
 #include <string>
 #include <type_traits>
-#include <utility>
 #include <vector>
 
 namespace aigverse::detail
@@ -117,10 +116,10 @@ auto checked_at(Result (Ntk::*at)(uint32_t, Rest...), Count count)
  * @brief Collects the elements visited by a `foreach_*` member into a vector.
  */
 template <typename T, typename Foreach>
-std::vector<T> collect(Foreach&& foreach)
+std::vector<T> collect(const Foreach& foreach)
 {
     std::vector<T> result;
-    std::forward<Foreach>(foreach)([&result](const auto& element) { result.push_back(element); });
+    foreach ([&result](const auto& element) { result.push_back(element); });
     return result;
 }
 
@@ -168,16 +167,18 @@ class depth_network final : public mockturtle::depth_view<Ntk>
   private:
     void level_dangling_nodes()
     {
-        // Creation order visits fanins first, except for dangling gates that an in-place substitution rewired.
-        this->foreach_node(
-            [this](const auto& n)
-            {
-                if (this->fanin_size(n) != 0 && base::level(n) == 0)
-                {
-                    this->set_level(n, this->compute_level(n));
-                }
-            });
+        this->foreach_node([this](const auto& n) { level_cone(n); });
         num_updated = this->size();
+    }
+
+    void level_cone(const typename base::node& n)
+    {
+        if (this->fanin_size(n) == 0 || base::level(n) != 0)
+        {
+            return;
+        }
+        this->foreach_fanin(n, [this](const auto& f) { level_cone(this->get_node(f)); });
+        this->set_level(n, this->compute_level(n));
     }
 
     uint64_t num_updated{};
@@ -415,7 +416,6 @@ void bind_views(nanobind::module_& m, const std::string& network_name)
         // The native constructor keeps node maps that point at ``ntk``.
         .def(nb::init<const Ntk&>(), nb::arg("ntk"), nb::keep_alive<1, 2>(),
              R"pb(Creates a fanout view sharing the network's storage. Use clone() for independence.)pb")
-        .def("update_fanout", &FanoutNtk::update_fanout, R"pb(Recomputes fanout lists.)pb")
         .def(
             "fanouts",
             [](const FanoutNtk& ntk, const Node& n)

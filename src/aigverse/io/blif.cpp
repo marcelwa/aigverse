@@ -56,11 +56,6 @@ bool valid_name(const std::string& name)
                                          });
 }
 
-klut with_blif_names(const klut& ntk)
-{
-    return ntk;
-}
-
 /**
  * Keeps the interface names and names every other node apart from them: the native writer assumes that names are
  * distinct and would silently connect equal ones.
@@ -135,7 +130,7 @@ void bind_write_blif(nb::module_& m)
         "write_blif",
         [](const Ntk& ntk, const std::filesystem::path& filename)
         {
-            const auto    output = with_blif_names(isolate(ntk));
+            const auto    output = with_blif_names(named_klut(isolate(ntk)));
             std::ofstream stream(filename);
             if (!stream)
             {
@@ -154,7 +149,8 @@ void bind_write_blif(nb::module_& m)
 Cover generation and output size can grow exponentially with LUT fanin count.
 
 Args:
-    ntk: Network to serialize. NamedKlut preserves PI/PO names and order; internal names are regenerated.
+    ntk: Network to serialize. NamedKlut preserves PI/PO names and order; internal names are regenerated, and the
+        model is always named ``top``.
     filename: Destination path.
 
 Raises:

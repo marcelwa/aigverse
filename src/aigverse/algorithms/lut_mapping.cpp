@@ -82,7 +82,7 @@ klut map_luts(const aig& ntk, const std::string& algorithm, const uint32_t cut_s
     }
 
     // SAT recovery needs the AIG's structural cuts, so the LUTs are materialized last.
-    mockturtle::mapping_view<aig> mapping(cleaned);
+    mockturtle::mapping_view<aig>  mapping(cleaned);
     mockturtle::lut_mapping_params ps{};
     ps.cut_enumeration_ps.cut_size = cut_size;
     // The engine reserves one retained cut for the node itself.

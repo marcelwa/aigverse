@@ -71,7 +71,7 @@ assert named.num_pos == 1
 
 View constructors share storage with their argument; `clone()`, `copy.copy()`, and `copy.deepcopy()` return
 independent networks. After adding outputs through another alias, call `update_levels()` to refresh the depth and
-critical paths. `update_fanout()` rebuilds fanout lists, which exclude primary outputs.
+critical paths. Fanout lists exclude primary outputs.
 
 ## BLIF import and export
 
@@ -94,7 +94,7 @@ assert restored.get_output_name(0) == "result"
 ```
 
 BLIF preserves primary-input and primary-output names and order, including repeated output drivers. The writer
-renames internal nodes, omits gates that do not reach an output, and may add buffer LUTs for primary outputs, so round
+always names the model `top`, renames internal nodes, omits gates that do not reach an output, and may add buffer LUTs for primary outputs, so round
 trips preserve interface behavior, not gate counts or node identities.
 
 The reader rejects latches, hierarchy, missing drivers, and cycles. The writer raises `ValueError` for interface names

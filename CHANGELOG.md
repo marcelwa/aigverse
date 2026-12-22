@@ -23,10 +23,19 @@ releases may include breaking changes.
 
 ### Fixed
 
+<<<<<<< HEAD
+
 - 🐛 Reject truth-table simulation of networks with 32 or more primary inputs with a `ValueError` ([#590])
   ([**@marcelwa**])
 - 🐛 Report correct levels and fanouts for inputs and dangling gates in `DepthAig` and `FanoutAig` instead of reading
   out of bounds, and check all name accessors and `po_index()` ([#660]) ([**@marcelwa**])
+  \=======
+- 🐛 Report correct levels and fanouts for inputs and dangling gates in `DepthAig`, `FanoutAig`, and
+  `to_graph_tensors`, and raise an error from `po_index()` and all name accessors, including `has_name` and
+  `set_output_name`, for signals and outputs that do not exist ([#660]) ([**@marcelwa**])
+
+> > > > > > > codex/klut-networks
+
 - 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
   keep the source network of a depth or fanout view alive ([#641]) ([**@marcelwa**])
 - 🐛 Raise `IndexError` for out-of-range AIG nodes, signals, and interface indices instead of crashing or
