@@ -255,7 +255,7 @@ auto checked_at(void (Ntk::*at)(uint32_t, mockturtle::register_t), Count count)
 
 }  // namespace
 
-void bind_tensor_encodings(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
+void bind_tensor_encodings(const nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
 {
     namespace nb = nanobind;
 
@@ -866,7 +866,8 @@ Preserves only combinational structure and does not capture augmented view metad
 
     using NtkCut = mockturtle::cut_view<Ntk>;
 
-    auto clear_visited = [](const Ntk& ntk) { ntk.foreach_node([&ntk](const auto& n) { ntk.set_visited(n, 0); }); };
+    const auto clear_visited = [](const Ntk& ntk)
+    { ntk.foreach_node([&ntk](const auto& n) { ntk.set_visited(n, 0); }); };
 
     nb::class_<NtkCut>(m, fmt::format("{}Cut", network_name).c_str(),
                        R"pb(Implements an isolated view on a single cut in a network.
