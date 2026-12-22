@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING
 
-from aigverse.networks import NamedAig
+import pytest
 
-if TYPE_CHECKING:
-    from aigverse.networks import AigSignal
+from aigverse.networks import AigSignal, NamedAig
 
 
 def test_named_aig(
@@ -111,6 +109,9 @@ def test_named_aig_clone_and_copy_preserve_names(named_aig_basic: NamedAig) -> N
         assert candidate.get_name(candidate.make_signal(candidate.pi_at(1))) == "x1"
         assert candidate.has_output_name(0)
         assert candidate.get_output_name(0) == "out"
+        candidate.create_pi("x2")
+        assert candidate.num_pis == 3
+    assert aig.num_pis == 2
 
 
 def test_named_aig_complex_circuit(
@@ -147,3 +148,19 @@ def test_named_aig_complex_circuit(
     assert aig.get_name(cout) == "cout"
     assert aig.get_output_name(sum_idx) == "sum"
     assert aig.get_output_name(cout_idx) == "carry_out"
+
+
+def test_named_aig_out_of_range_names_raise(named_aig_basic: NamedAig) -> None:
+    aig = named_aig_basic
+    bad = AigSignal(aig.size, False)
+
+    for method, args in (("has_name", (bad,)), ("get_name", (bad,)), ("set_name", (bad, "x"))):
+        with pytest.raises(IndexError):
+            getattr(aig, method)(*args)
+    for method, args in (
+        ("has_output_name", (aig.num_pos,)),
+        ("get_output_name", (aig.num_pos,)),
+        ("set_output_name", (aig.num_pos, "x")),
+    ):
+        with pytest.raises(IndexError):
+            getattr(aig, method)(*args)

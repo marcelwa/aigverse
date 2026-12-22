@@ -2,6 +2,7 @@
 // Created by marcel on 03.09.25.
 //
 
+#include "aigverse/clone.hpp"
 #include "aigverse/types.hpp"
 
 #include <mockturtle/io/write_dot.hpp>
@@ -21,19 +22,10 @@ void write_dot(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
 {
     namespace nb = nanobind;  // NOLINT(misc-unused-alias-decls)
 
-    // The depth_view writes shared traversal state; retain the GIL or clone when there is no GIL to protect it.
+    // Builds a view on shared storage, so it retains the GIL.
     m.def(
-        "write_dot",
-        [](const Ntk& ntk, const std::filesystem::path& filename)
-        {
-#ifdef NB_FREE_THREADED
-            const auto snapshot = ntk.clone();
-#else
-            const auto& snapshot = ntk;
-#endif
-            mockturtle::write_dot(snapshot, filename.string());
-        },
-        nb::arg("ntk"), nb::arg("filename"),
+        "write_dot", [](const Ntk& ntk, const std::filesystem::path& filename)
+        { mockturtle::write_dot(isolate(ntk), filename.string()); }, nb::arg("ntk"), nb::arg("filename"),
         R"pb(Writes a logic network to a Graphviz DOT file for visualization.
 
     Args:

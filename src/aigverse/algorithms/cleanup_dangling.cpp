@@ -2,6 +2,7 @@
 // Created by marcel on 06.03.26.
 //
 
+#include "aigverse/clone.hpp"
 #include "aigverse/types.hpp"
 
 #include <mockturtle/algorithms/cleanup.hpp>
@@ -18,18 +19,11 @@ void cleanup(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
 {
     namespace nb = nanobind;  // NOLINT(misc-unused-alias-decls)
 
-    // The topo_view writes shared traversal state; retain the GIL or clone when there is no GIL to protect it.
+    // Builds a view on shared storage, so it retains the GIL.
     m.def(
         "cleanup_dangling",
         [](const Ntk& ntk, const bool remove_dangling_pis = false, const bool remove_redundant_pos = false) -> Ntk
-        {
-#ifdef NB_FREE_THREADED
-            const auto snapshot = ntk.clone();
-#else
-            const auto& snapshot = ntk;
-#endif
-            return mockturtle::cleanup_dangling(snapshot, remove_dangling_pis, remove_redundant_pos);
-        },
+        { return mockturtle::cleanup_dangling(isolate(ntk), remove_dangling_pis, remove_redundant_pos); },
         nb::arg("ntk"), nb::kw_only(), nb::arg("remove_dangling_pis") = false, nb::arg("remove_redundant_pos") = false,
         R"pb(Removes dangling logic (dead nodes) from a network.
 

@@ -149,11 +149,17 @@ class Aig:
         """
 
     def clone(self) -> Aig:
-        """Creates a structural copy of the network."""
+        """Creates an independent copy."""
+
+    def __copy__(self) -> Aig:
+        """Returns an independent copy."""
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Aig:
+        """Returns an independent copy."""
 
     @property
     def size(self) -> int:
-        """Number of nodes in the network."""
+        """Number of nodes in the network, including constants."""
 
     @property
     def num_gates(self) -> int:
@@ -182,14 +188,11 @@ class Aig:
     def index_to_node(self, index: int) -> int:
         """Returns the node for an index."""
 
-    def pi_index(self, n: int) -> int:
-        """Returns the primary-input position of a node."""
-
     def pi_at(self, index: int) -> int:
         """Returns the primary input node at ``index``."""
 
     def po_index(self, s: AigSignal) -> int:
-        """Returns the primary-output position of a signal."""
+        """Returns the first primary-output position driven by a signal."""
 
     def po_at(self, index: int) -> AigSignal:
         """Returns the primary output signal at ``index``."""
@@ -222,20 +225,8 @@ class Aig:
     def create_or(self, a: AigSignal, b: AigSignal) -> AigSignal:
         """Creates an OR."""
 
-    def create_nor(self, a: AigSignal, b: AigSignal) -> AigSignal:
-        """Creates a NOR."""
-
     def create_xor(self, a: AigSignal, b: AigSignal) -> AigSignal:
         """Creates an XOR."""
-
-    def create_xnor(self, a: AigSignal, b: AigSignal) -> AigSignal:
-        """Creates an XNOR."""
-
-    def create_lt(self, a: AigSignal, b: AigSignal) -> AigSignal:
-        """Creates a less-than comparator."""
-
-    def create_le(self, a: AigSignal, b: AigSignal) -> AigSignal:
-        """Creates a less-or-equal comparator."""
 
     def create_maj(self, a: AigSignal, b: AigSignal, c: AigSignal) -> AigSignal:
         """Creates a majority."""
@@ -254,9 +245,6 @@ class Aig:
 
     def create_nary_xor(self, fs: Sequence[AigSignal]) -> AigSignal:
         """Creates an n-ary XOR."""
-
-    def clone_node(self, other: Aig, source: int, children: Sequence[AigSignal]) -> AigSignal:
-        """Clones one node from ``other`` into this network."""
 
     def nodes(self) -> list[int]:
         """Returns a list of all nodes in order of creation."""
@@ -284,6 +272,36 @@ class Aig:
 
     def is_pi(self, n: int) -> bool:
         """Returns whether ``n`` is a primary input."""
+
+    def __len__(self) -> int:
+        """Returns the number of nodes."""
+
+    def __iter__(self) -> Iterator[int]:
+        """Returns an iterator over all nodes."""
+
+    def __contains__(self, value: object) -> bool:
+        """Returns whether a node index is contained in the network."""
+
+    def __bool__(self) -> bool:
+        """Returns ``True`` for non-trivial networks."""
+
+    def pi_index(self, n: int) -> int:
+        """Returns the primary-input position of a node."""
+
+    def create_nor(self, a: AigSignal, b: AigSignal) -> AigSignal:
+        """Creates a NOR."""
+
+    def create_xnor(self, a: AigSignal, b: AigSignal) -> AigSignal:
+        """Creates an XNOR."""
+
+    def create_lt(self, a: AigSignal, b: AigSignal) -> AigSignal:
+        """Creates a less-than comparator."""
+
+    def create_le(self, a: AigSignal, b: AigSignal) -> AigSignal:
+        """Creates a less-or-equal comparator."""
+
+    def clone_node(self, other: Aig, source: int, children: Sequence[AigSignal]) -> AigSignal:
+        """Clones one node from ``other`` into this network."""
 
     def has_and(self, a: AigSignal, b: AigSignal) -> AigSignal | None:
         """Returns whether an AND with fanins ``a`` and ``b`` already exists."""
@@ -368,24 +386,6 @@ class Aig:
             ``edge_attr`` (shape ``(E, D_edge)``, dtype ``float32``), and ``node_attr``
             (shape ``(N, D_node)``, dtype ``float32``).
         """
-
-    def __len__(self) -> int:
-        """Returns the number of nodes."""
-
-    def __iter__(self) -> Iterator[int]:
-        """Returns an iterator over all nodes."""
-
-    def __contains__(self, value: object) -> bool:
-        """Returns whether a node index is contained in the network."""
-
-    def __bool__(self) -> bool:
-        """Returns ``True`` for non-trivial networks."""
-
-    def __copy__(self) -> Aig:
-        """Returns a shallow structural copy."""
-
-    def __deepcopy__(self, memo: dict[int, Any]) -> Aig:
-        """Returns a deep structural copy."""
 
     def __setstate__(self, state: object) -> None:
         """Restores a network from a pickled state tuple.
@@ -481,23 +481,11 @@ class NamedAig(Aig):
 
     @overload
     def __init__(self, ntk: NamedAig) -> None:
-        """Copies from another named view."""
+        """Copies names while sharing network storage. Use clone() for independence."""
 
     @overload
     def __init__(self, ntk: Aig) -> None:
-        """Creates a named view over an existing network."""
-
-    @override
-    def clone(self) -> NamedAig:
-        """Creates a structural copy including names."""
-
-    @override
-    def __copy__(self) -> NamedAig:
-        """Returns a shallow copy of the named view."""
-
-    @override
-    def __deepcopy__(self, memo: dict[int, Any]) -> NamedAig:
-        """Returns a deep copy of the named view."""
+        """Creates a named view sharing the network's storage. Use clone() for independence."""
 
     @override
     def create_pi(self, name: str = "") -> AigSignal:
@@ -531,6 +519,18 @@ class NamedAig(Aig):
     def get_output_name(self, index: int) -> str:
         """Returns the name of output ``index``."""
 
+    @override
+    def clone(self) -> NamedAig:
+        """Creates an independent copy."""
+
+    @override
+    def __copy__(self) -> NamedAig:
+        """Returns an independent copy."""
+
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> NamedAig:
+        """Returns an independent copy."""
+
 class DepthAig(Aig):
     """Extends a network with depth information."""
 
@@ -539,24 +539,8 @@ class DepthAig(Aig):
         """Creates an empty depth view."""
 
     @overload
-    def __init__(self, ntk: DepthAig) -> None:
-        """Copies from another depth view."""
-
-    @overload
     def __init__(self, ntk: Aig) -> None:
-        """Creates a depth view over an existing network."""
-
-    @override
-    def clone(self) -> DepthAig:
-        """Creates a copy of the depth view."""
-
-    @override
-    def __copy__(self) -> DepthAig:
-        """Returns a shallow copy of the depth view."""
-
-    @override
-    def __deepcopy__(self, memo: dict[int, Any]) -> DepthAig:
-        """Returns a deep copy of the depth view."""
+        """Creates a depth view sharing the network's storage. Use clone() for independence."""
 
     @property
     def num_levels(self) -> int:
@@ -566,7 +550,7 @@ class DepthAig(Aig):
         """Returns the level of node ``n``."""
 
     def is_on_critical_path(self, n: int) -> bool:
-        """Returns whether node ``n`` is on at least one critical path."""
+        """Returns whether node ``n`` was on a critical path at the last ``update_levels()``."""
 
     def update_levels(self) -> None:
         """Recomputes level information."""
@@ -574,6 +558,18 @@ class DepthAig(Aig):
     @override
     def create_po(self, f: AigSignal) -> int:
         """Creates an output and updates depth information."""
+
+    @override
+    def clone(self) -> DepthAig:
+        """Creates an independent copy."""
+
+    @override
+    def __copy__(self) -> DepthAig:
+        """Returns an independent copy."""
+
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> DepthAig:
+        """Returns an independent copy."""
 
 class FanoutAig(Aig):
     """Extends a network with fanout information."""
@@ -584,26 +580,25 @@ class FanoutAig(Aig):
 
     @overload
     def __init__(self, ntk: Aig) -> None:
-        """Creates a fanout view over an existing network."""
+        """Creates a fanout view sharing the network's storage. Use clone() for independence."""
 
-    @overload
-    def __init__(self, ntk: FanoutAig) -> None:
-        """Copies from another fanout view."""
+    def update_fanout(self) -> None:
+        """Recomputes fanout lists."""
+
+    def fanouts(self, n: int) -> list[int]:
+        """Returns the gate fanouts of node ``n``; primary outputs are excluded."""
 
     @override
     def clone(self) -> FanoutAig:
-        """Creates a structural copy of the fanout view."""
+        """Creates an independent copy."""
 
     @override
     def __copy__(self) -> FanoutAig:
-        """Returns a shallow copy of the fanout view."""
+        """Returns an independent copy."""
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> FanoutAig:
-        """Returns a deep copy of the fanout view."""
-
-    def fanouts(self, n: int) -> list[int]:
-        """Returns fanout nodes of node ``n``."""
+        """Returns an independent copy."""
 
 class AigCut:
     """Implements an isolated view on a single cut in a network.
@@ -733,15 +728,15 @@ class SequentialAig(Aig):
 
     @override
     def clone(self) -> SequentialAig:
-        """Creates a structural copy of the sequential network."""
+        """Creates an independent copy."""
 
     @override
     def __copy__(self) -> SequentialAig:
-        """Returns a shallow copy of the sequential network."""
+        """Returns an independent copy."""
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> SequentialAig:
-        """Returns a deep copy of the sequential network."""
+        """Returns an independent copy."""
 
     @override
     def create_pi(self) -> AigSignal:
