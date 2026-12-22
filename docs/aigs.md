@@ -508,6 +508,8 @@ with open("aig.pkl", "rb") as f:
     unpickled_aig = pickle.load(f)
 ```
 
+Named, depth, and fanout views cannot be pickled; pickle `Aig(view)` instead, which drops the view's metadata.
+
 You can also pickle and unpickle multiple AIGs at once by storing them in a tuple or list.
 
 ```{code-cell} ipython3

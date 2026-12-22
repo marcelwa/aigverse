@@ -171,7 +171,12 @@
     def pi_index(self, n: int) -> int:
         \doc
 
-^aigverse\.networks\.SequentialAig\.(to_index_list|__getstate__)$:
+^aigverse\.networks\.SequentialAig\.po_index$:
+    @override
+    def po_index(self, s: AigSignal) -> int:
+        \doc
+
+^aigverse\.networks\.(?:NamedAig|DepthAig|FanoutAig|SequentialAig)\.(to_index_list|__getstate__)$:
     @override
     def \1(self) -> NoReturn:
         \doc
@@ -201,7 +206,7 @@
     ) -> NoReturn:
         \doc
 
-^aigverse\.networks\.SequentialAig\.__setstate__$:
+^aigverse\.networks\.(?:NamedAig|DepthAig|FanoutAig|SequentialAig)\.__setstate__$:
     @override
     def __setstate__(self, state: object) -> NoReturn:
         \doc
