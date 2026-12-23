@@ -442,3 +442,26 @@ def test_sequential_aig_register_conversion_rejects_unpaired_registers() -> None
     ri_only.create_ri(ri)
     with pytest.raises(ValueError, match="no register output"):
         ri_only.ri_to_ro(ri)
+
+
+def test_sequential_aig_to_edge_list_registers_with_shared_driver() -> None:
+    saig = SequentialAig()
+    x = saig.create_pi()
+    saig.create_pi()
+    saig.create_ro()
+    saig.create_ro()
+    saig.create_ri(x)
+    saig.create_ri(x)
+
+    assert [(edge.source, edge.target) for edge in saig.to_edge_list()] == [(1, 3), (1, 4)]
+
+
+def test_sequential_aig_to_edge_list_unpaired_registers() -> None:
+    ro_only = SequentialAig()
+    ro_only.create_ro()
+    assert len(ro_only.to_edge_list()) == 0
+
+    ri_only = SequentialAig()
+    ri_only.create_ri(ri_only.create_pi())
+    with pytest.raises(ValueError, match="register input has no register output"):
+        ri_only.to_edge_list()
