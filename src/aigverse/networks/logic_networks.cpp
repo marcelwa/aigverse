@@ -647,7 +647,10 @@ Args:
     inverted_weight: Weight assigned to inverted edges.
 
 Returns:
-    The corresponding edge-list representation.)pb",
+    The corresponding edge-list representation.
+
+Raises:
+    ValueError: If a register input has no register output.)pb",
             nb::rv_policy::move)
         .def(
             "pis", [](const SequentialNtk& ntk) { return collect<Node>([&](auto&& fn) { ntk.foreach_pi(fn); }); },
