@@ -146,7 +146,7 @@ def test_gate_name_does_not_replace_input_name(tmp_path: Path) -> None:
     removed = aig.create_and(a, b)
     aig.create_po(aig.create_and(removed, ~a))
     aig_resubstitution(aig, inplace=True)
-    # Renumbering merges the removed gate with its duplicate, so that `gate` collapses onto `p`.
+    # `gate` is equivalent to `p`, but only `p` may name the input.
     gate = aig.create_and(~aig.create_and(removed, ~aig.create_and(a, b)), p)
     aig.set_name(gate, "x" * 3000)
     aig.create_po(gate, "f")
@@ -163,13 +163,13 @@ def test_unpaired_register_is_rejected(tmp_path: Path) -> None:
     aig.create_po(aig.create_ro())
 
     aig_path = tmp_path / "test.aig"
-    with pytest.raises(ValueError, match="1 register outputs and 0 register inputs"):
+    with pytest.raises(ValueError, match="has 1 and 0"):
         write_aiger(aig, aig_path)
     assert not aig_path.exists()
 
 
-def test_longest_supported_names(tmp_path: Path) -> None:
-    name = "x" * 1019
+def test_long_names(tmp_path: Path) -> None:
+    name = "x" * 5000
     aig = NamedAig()
     aig.create_po(aig.create_pi(name), name)
 
@@ -181,13 +181,13 @@ def test_longest_supported_names(tmp_path: Path) -> None:
     assert restored.get_output_name(0) == name
 
 
-@pytest.mark.parametrize("name", ["x" * 1020, "x" * 1500, "a\nb", "a\rb", "a\0b"])
+@pytest.mark.parametrize("name", ["a\nb", "a\rb", "a\0b"])
 @pytest.mark.parametrize("kind", ["input", "output"])
 def test_unrepresentable_name_is_rejected(name: str, kind: str, tmp_path: Path) -> None:
     aig = NamedAig()
     aig.create_po(aig.create_pi(name if kind == "input" else "a"), name if kind == "output" else "f")
 
     aig_path = tmp_path / "test.aig"
-    with pytest.raises(ValueError, match=f"The name of {kind} 0"):
+    with pytest.raises(ValueError, match=f"the name of {kind} 0"):
         write_aiger(aig, aig_path)
     assert not aig_path.exists()

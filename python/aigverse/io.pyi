@@ -68,9 +68,8 @@ def read_ascii_aiger_into_sequential_aig(
 def write_aiger(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[str | bytes]) -> None:
     """Writes a logic network to a binary AIGER file.
 
-    Binary AIGER numbers all inputs before all gates and leaves no gaps. A network
-    whose nodes are ordered differently is written as a renumbered copy without
-    dangling gates; ``ntk`` itself is not changed.
+    Binary AIGER numbers all inputs before all gates and leaves no gaps. If the
+    nodes of ``ntk`` are ordered differently, they are renumbered in the file.
 
     Args:
         ntk: The network to serialize.
@@ -78,8 +77,7 @@ def write_aiger(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[
 
     Raises:
         ValueError: If a register lacks its input or output, or if an input or
-            output name contains a line break or null byte or is longer than about
-            1,000 bytes.
+            output name contains a line break or null byte.
     """
 
 def read_pla_into_aig(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.Aig:
