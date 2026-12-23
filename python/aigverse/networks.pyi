@@ -897,6 +897,9 @@ class SequentialAig(Aig):
 
         Returns:
             The corresponding edge-list representation.
+
+        Raises:
+            ValueError: If a register input has no register output.
         """
 
     @override
