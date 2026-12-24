@@ -348,6 +348,9 @@ class Aig:
     def to_index_list(self) -> AigIndexList:
         """Converts the network to an index-list encoding.
 
+        Index lists number the inputs first and the gates after them without gaps, so
+        indices can differ from the node indices of the network.
+
         Returns:
             The corresponding index-list representation.
         """
@@ -709,6 +712,9 @@ class AigCut:
 
         Returns:
             The corresponding index-list representation.
+
+        Raises:
+            ValueError: If the leaves do not cover all paths from the inputs to the root.
         """
 
 class AigRegister:
