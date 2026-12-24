@@ -27,6 +27,8 @@ releases may include breaking changes.
 - 🐛 Report correct levels and fanouts for inputs and dangling gates in `DepthAig`, `FanoutAig`, and
   `to_graph_tensors`, and raise an error from `po_index()` and all name accessors, including `has_name` and
   `set_output_name`, for signals and outputs that do not exist ([#660]) ([**@marcelwa**])
+- 🐛 Write correct AIGER files, and thus pass correct networks to ABC, for networks with inputs created after gates or
+  optimized in place, and raise `ValueError` for unpaired registers and names with line breaks ([#663]) ([**@marcelwa**])
 - 🐛 Connect each register input to its own register output in `SequentialAig.to_edge_list()`, and raise `ValueError`
   for a register input without a register output ([#664]) ([**@marcelwa**])
 - 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
@@ -321,6 +323,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 [#664]: https://github.com/marcelwa/aigverse/pull/664
 [#662]: https://github.com/marcelwa/aigverse/pull/662
 [#660]: https://github.com/marcelwa/aigverse/pull/660
+[#663]: https://github.com/marcelwa/aigverse/pull/663
 [#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
