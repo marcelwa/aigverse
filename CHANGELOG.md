@@ -16,6 +16,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Keep stable ABI wheels built on Python 3.15 importable on older supported versions and
+  prevent reuse of incompatible editable wheels ([#659]) ([**@marcelwa**])
 - 🐛 Pickle and index-list encode AIGs with inputs created after gates or optimized in place instead of crashing, and
   raise `ValueError` for cuts whose leaves do not cover the root ([#667]) ([**@marcelwa**])
 - 🐛 Return correct results from `simulate`, `simulate_nodes`, and `simulate_sequential` instead of crashing or
@@ -318,6 +320,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 [#666]: https://github.com/marcelwa/aigverse/pull/666
 [#664]: https://github.com/marcelwa/aigverse/pull/664
 [#663]: https://github.com/marcelwa/aigverse/pull/663
+[#659]: https://github.com/marcelwa/aigverse/pull/659
 [#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
