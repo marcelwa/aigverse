@@ -44,7 +44,7 @@ endif()
 find_package(nanobind CONFIG REQUIRED PATHS "${nanobind_ROOT}" NO_DEFAULT_PATH)
 
 # Fetch mockturtle from the mnt branch.
-set(MOCKTURTLE_REV "852b3e933f4b231892dda3821827b0015f98642f"
+set(MOCKTURTLE_REV "7506a0f2fd58ac535c659c56a56acca4f358ce8d"
     CACHE STRING "mockturtle identifier (tag, branch or commit hash)")
 set(MOCKTURTLE_REPO_OWNER "marcelwa"
     CACHE STRING "mockturtle repository owner (change when using a fork)")
