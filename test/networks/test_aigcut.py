@@ -5,6 +5,8 @@ from typing import Any
 
 import pytest
 
+from aigverse.algorithms import aig_resubstitution, simulate, simulate_nodes
+from aigverse.generators import random_aig
 from aigverse.networks import Aig, AigCut, AigSignal
 
 
@@ -227,3 +229,31 @@ def test_aigcut_rejects_out_of_range_arguments(aig_with_single_and: tuple[Aig, A
         cut.index_to_node(cut.size)
     with pytest.raises(IndexError):
         cut.node_to_index(aig.size)
+
+
+def test_aigcut_to_index_list_with_input_created_after_gate() -> None:
+    """Test that to_index_list() numbers the leaves first, whatever their order in the network."""
+    aig = Aig()
+    a, b = aig.create_pi(), aig.create_pi()
+    gate = aig.create_and(a, b)
+    c = aig.create_pi()
+    root = aig.create_and(gate, c)
+
+    assert AigCut(aig, [a, b, c], root).to_index_list().raw() == [3, 1, 2, 2, 4, 6, 8, 10]
+
+
+def test_aigcut_to_index_list_after_network_changed() -> None:
+    """Test that to_index_list() encodes the cut function after an in-place optimization rewired gates."""
+    for seed in range(20):
+        aig = random_aig(num_pis=6, num_gates=80, seed=seed)
+        functions = simulate_nodes(aig)
+        cuts = {gate: AigCut(aig, aig.pis(), aig.make_signal(gate)) for gate in aig.gates()}
+        aig_resubstitution(aig, inplace=True)
+        for gate, cut in cuts.items():
+            assert simulate(cut.to_index_list().to_aig()) == [functions[gate]]
+
+
+def test_aigcut_to_index_list_rejects_leaves_that_do_not_cover_root(aig_with_single_and: tuple[Aig, AigSignal]) -> None:
+    aig, root = aig_with_single_and
+    with pytest.raises(ValueError, match="neither a gate nor an input"):
+        AigCut(aig, aig.pis()[:1], root).to_index_list()
