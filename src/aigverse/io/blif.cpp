@@ -118,7 +118,23 @@ named_klut with_blif_names(const named_klut& ntk)
                 result.set_output_name(index, generate(fmt::format("po{}", index)));
             }
         });
-    ntk.foreach_gate([&](const auto n) { result.set_name(n, generate(fmt::format("new_n{}", n))); });
+    // A gate that carries the name of an output it drives needs no buffer in front of that output.
+    ntk.foreach_po(
+        [&](const auto f, const auto index)
+        {
+            if (!ntk.is_constant(f) && !result.has_name(f))
+            {
+                result.set_name(f, result.get_output_name(index));
+            }
+        });
+    ntk.foreach_gate(
+        [&](const auto n)
+        {
+            if (!result.has_name(n))
+            {
+                result.set_name(n, generate(fmt::format("new_n{}", n)));
+            }
+        });
     return result;
 }
 

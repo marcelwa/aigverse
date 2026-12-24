@@ -74,6 +74,21 @@ def test_blif_round_trip_omits_dangling_logic(named_klut_basic: NamedKlut, tmp_p
     assert output_values(restored) == output_values(ntk)
 
 
+@pytest.mark.parametrize("network_type", [Klut, NamedKlut])
+def test_blif_round_trip_adds_no_buffers(network_type: type[Klut], tmp_path: Path) -> None:
+    ntk = network_type()
+    a, b = ntk.create_pi(), ntk.create_pi()
+    conjunction = ntk.create_and(a, b)
+    inverted = ntk.create_not(conjunction)
+    ntk.create_po(conjunction)
+    ntk.create_po(inverted)
+    path = tmp_path / "buffers.blif"
+    write_blif(ntk, path)
+    restored = read_blif_into_klut(path)
+    assert restored.num_gates == 2
+    assert output_values(restored) == output_values(ntk)
+
+
 def test_blif_covers_comments_and_forward_references(tmp_path: Path) -> None:
     path = tmp_path / "covers.blif"
     path.write_text(
