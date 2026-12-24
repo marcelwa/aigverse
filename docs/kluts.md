@@ -90,9 +90,10 @@ assert restored.get_name(restored.pi_at(0)) == "x"
 assert restored.get_output_name(0) == "result"
 ```
 
-BLIF preserves primary-input and primary-output names and order, including repeated output drivers. The writer
-always names the model `top`, renames internal nodes, omits gates that do not reach an output, and may add buffer LUTs for primary outputs, so round
-trips preserve interface behavior, not gate counts or node identities.
+A `NamedKlut` keeps its primary-input and primary-output names and order, including repeated output drivers. Other
+networks and views, even views of a `NamedKlut`, keep the order but get generated names. The writer always names the
+model `top`, renames internal nodes, omits gates that do not reach an output, and may add buffer LUTs for primary
+outputs, so round trips preserve interface behavior, not gate counts or node identities.
 
 The reader rejects latches, hierarchy, missing drivers, and cycles. The writer raises `ValueError` for interface names
 that are empty, contain whitespace, control characters, `#`, or backslash, or name different drivers, including the
