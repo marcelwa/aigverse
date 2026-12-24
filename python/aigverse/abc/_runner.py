@@ -268,20 +268,20 @@ def _check_blif_names(ntk: NamedAig | NamedKlut) -> None:
             raise ValueError(msg)
 
 
-def _is_partially_named(ntk: Aig) -> bool:
-    """Whether some, but not all, inputs and outputs of a network have a name.
+def _gia_read_drops_names(ntk: Aig) -> bool:
+    """Whether ``&read`` loses names, which it keeps only if there are inputs and outputs and all have one.
 
     Args:
         ntk: The network to inspect.
 
     Returns:
-        ``True`` if names and unnamed signals are mixed.
+        ``True`` if the network has names and ``&read`` would drop them.
     """
     if not isinstance(ntk, NamedAig):
         return False
-    named = {ntk.has_name(ntk.make_signal(node)) for node in ntk.pis()}
-    named |= {ntk.has_output_name(i) for i in range(ntk.num_pos)}
-    return len(named) > 1
+    inputs = [ntk.has_name(ntk.make_signal(node)) for node in ntk.pis()]
+    outputs = [ntk.has_output_name(i) for i in range(ntk.num_pos)]
+    return any(inputs + outputs) and not (inputs and outputs and all(inputs + outputs))
 
 
 def check_transfer(ntk: Aig | Klut, output_type: Literal["aig", "klut"], *, gia: bool) -> None:
@@ -599,9 +599,8 @@ def run_script(
             write_aiger(ntk, directory / _INPUT_FILE)
             read_cmd = f"read_aiger {_INPUT_FILE}"
             if gia:
-                # `&read` drops the names of a partially named network. `&get` completes them, but `read_aiger`
-                # rejects names that label two signals.
-                read_cmd = f"{read_cmd}; &get -n" if _is_partially_named(ntk) else f"&read {_INPUT_FILE}"
+                # `&get` completes the names, but `read_aiger` rejects names that label two signals.
+                read_cmd = f"{read_cmd}; &get -n" if _gia_read_drops_names(ntk) else f"&read {_INPUT_FILE}"
         if output_type == "klut":
             output_file = "out.blif"
             write_cmd = ("&put; " if gia else "") + f"write_blif {output_file}"

@@ -194,6 +194,16 @@ def test_gia_transfer_leaves_names_alone(names: tuple[str, str, str, str] | None
     assert equivalence_checking(ntk, result) is True
 
 
+def test_gia_transfer_keeps_output_names_without_inputs() -> None:
+    """Output names survive in a network that has no inputs."""
+    ntk = NamedAig()
+    ntk.create_po(ntk.get_constant(True), "one")
+
+    result = abc.run_script(ntk, "&dc2", gia=True)
+
+    assert result.get_output_name(0) == "one"
+
+
 def test_mapping_is_rejected_rather_than_silently_unmapped() -> None:
     """A mapped netlist cannot be written as AIGER, and must not pass silently.
 
