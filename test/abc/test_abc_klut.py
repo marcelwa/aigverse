@@ -193,6 +193,7 @@ def test_output_selector_is_checked_before_discovery(
         ("u\\", "o"),
         ("u\x7f", "o"),
         ("new_n12", "o"),
+        ("new_n12_1", "o"),
         ("a", "o"),
         ("u", "o p"),
         ("u", "a"),

@@ -306,8 +306,8 @@ belong to {py:func}`~aigverse.abc.gia.run_many`, and handing them to the classic
 `abc.if_` and `abc.gia.if_` map a combinational AIG or k-LUT network to a `Klut`, or to a
 `NamedKlut` with input and output names and order preserved, leaving the source unchanged.
 Names that BLIF cannot represent, such as those containing whitespace or `#`, and names of the
-form `new_n<number>`, which ABC reserves for internal nodes, raise a `ValueError`. ABC's GIA
-store accepts input LUTs of at most 12 fanins; use `abc.if_` for wider ones.
+form `new_n<number>` or `new_n<number>_<number>`, which ABC reserves for internal nodes, raise a
+`ValueError`. ABC's GIA store accepts input LUTs of at most 12 fanins; use `abc.if_` for wider ones.
 
 ```{code-cell} ipython3
 mapped = abc.if_(aig, cut_size=6, cut_limit=8)

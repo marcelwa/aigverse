@@ -169,6 +169,31 @@ def test_gia_transfer_keeps_partial_names(output_type: Literal["aig", "klut"]) -
     assert equivalence_checking(ntk, result) is True
 
 
+@pytest.mark.parametrize("names", [("a", "b", "a", "f"), ("a", "b", "f", "f"), ("a", "a", "f", "g"), None])
+def test_gia_transfer_leaves_names_alone(names: tuple[str, str, str, str] | None) -> None:
+    """The GIA store carries repeated names and does not name an unnamed network."""
+    ntk = NamedAig()
+    a, b = ntk.create_pi(), ntk.create_pi()
+    ntk.create_po(ntk.create_and(a, ~b))
+    ntk.create_po(ntk.create_xor(a, b))
+    if names:
+        for signal, name in zip((a, b), names[:2], strict=True):
+            ntk.set_name(signal, name)
+        for index, name in enumerate(names[2:]):
+            ntk.set_output_name(index, name)
+
+    result = abc.run_script(ntk, "&dc2", gia=True)
+
+    signals = [result.make_signal(node) for node in result.pis()]
+    if names:
+        assert [result.get_name(signal) for signal in signals] == list(names[:2])
+        assert [result.get_output_name(i) for i in range(2)] == list(names[2:])
+    else:
+        assert not any(result.has_name(signal) for signal in signals)
+        assert not any(result.has_output_name(i) for i in range(2))
+    assert equivalence_checking(ntk, result) is True
+
+
 def test_mapping_is_rejected_rather_than_silently_unmapped() -> None:
     """A mapped netlist cannot be written as AIGER, and must not pass silently.
 

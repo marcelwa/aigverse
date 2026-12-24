@@ -31,7 +31,7 @@ _INPUT_FILE = "in.aig"
 _OUTPUT_FILE = "out.aig"
 
 # A name that BLIF reads back as one token and ABC does not give to an internal node.
-_BLIF_NAME = re.compile(r"(?!new_n\d+\Z)[^\0-\x20\x7f#\\]+")
+_BLIF_NAME = re.compile(r"(?!new_n[0-9]+(_[0-9]+)?\Z)[^\0-\x20\x7f#\\]+")
 
 # Extra seconds granted to the process on top of a budget ABC was given itself.
 # ABC needs to write its result out after its internal limit expires, and killing
@@ -262,10 +262,26 @@ def _check_blif_names(ntk: NamedAig | NamedKlut) -> None:
         if not _BLIF_NAME.fullmatch(name) or signals.setdefault(name, signal) != signal:
             msg = (
                 f"BLIF cannot carry the interface name {name!r}: names must be nonempty, free of "
-                "whitespace, control characters, '#' and '\\', unlike ABC's own 'new_n<number>', "
-                "and must not label two signals"
+                "whitespace, control characters, '#' and '\\', unlike ABC's own 'new_n<number>' and "
+                "'new_n<number>_<number>', and must not label two signals"
             )
             raise ValueError(msg)
+
+
+def _is_partially_named(ntk: Aig) -> bool:
+    """Whether some, but not all, inputs and outputs of a network have a name.
+
+    Args:
+        ntk: The network to inspect.
+
+    Returns:
+        ``True`` if names and unnamed signals are mixed.
+    """
+    if not isinstance(ntk, NamedAig):
+        return False
+    named = {ntk.has_name(ntk.make_signal(node)) for node in ntk.pis()}
+    named |= {ntk.has_output_name(i) for i in range(ntk.num_pos)}
+    return len(named) > 1
 
 
 def check_transfer(ntk: Aig | Klut, output_type: Literal["aig", "klut"], *, gia: bool) -> None:
@@ -553,7 +569,8 @@ def run_script(
             sequential network, no command was given, the GIA store cannot
             represent a register's reset value, or a name in a transfer through
             BLIF is empty, contains whitespace, ``#``, or a backslash, has ABC's
-            internal form ``new_n<number>``, or labels two different signals.
+            internal form ``new_n<number>`` or ``new_n<number>_<number>``, or labels
+            two different signals.
         AbcNotFoundError: If no ABC executable could be located.
         AbcTimeoutError: If ABC did not terminate within ``timeout`` seconds.
         AbcExecutionError: If ABC reported an error or produced no usable output.
@@ -582,8 +599,9 @@ def run_script(
             write_aiger(ntk, directory / _INPUT_FILE)
             read_cmd = f"read_aiger {_INPUT_FILE}"
             if gia:
-                # `&read` drops the names of a partially named network, `&get` completes them.
-                read_cmd = f"{read_cmd}; &get -n" if isinstance(ntk, NamedAig) else f"&read {_INPUT_FILE}"
+                # `&read` drops the names of a partially named network. `&get` completes them, but `read_aiger`
+                # rejects names that label two signals.
+                read_cmd = f"{read_cmd}; &get -n" if _is_partially_named(ntk) else f"&read {_INPUT_FILE}"
         if output_type == "klut":
             output_file = "out.blif"
             write_cmd = ("&put; " if gia else "") + f"write_blif {output_file}"
