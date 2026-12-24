@@ -54,7 +54,7 @@ categories:
       label: "patch"
   - type: "version-resolver"
     semver-increment: "patch"
-change-template: "- $TITLE ([#$NUMBER]($URL)) (**@$AUTHOR**)"
+change-template: "- $CHANGE_TITLE ([$CHANGE_REFERENCE]($CHANGE_URL)) (**@$CHANGE_AUTHOR**)"
 change-title-escapes: '\<*_&'
 
 template: |

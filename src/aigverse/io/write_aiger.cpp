@@ -26,9 +26,16 @@ void write_aiger(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
         { mockturtle::write_aiger(ntk, filename.string()); }, nb::arg("ntk"), nb::arg("filename"),
         R"pb(Writes a logic network to a binary AIGER file.
 
-    Args:
-        ntk: The network to serialize.
-        filename: Destination path for the AIGER file.)pb",
+Binary AIGER numbers all inputs before all gates and leaves no gaps. If the
+nodes of ``ntk`` are ordered differently, they are renumbered in the file.
+
+Args:
+    ntk: The network to serialize.
+    filename: Destination path for the AIGER file.
+
+Raises:
+    ValueError: If a register lacks its input or output, or if an input or
+        output name contains a line break or null byte.)pb",
         nb::call_guard<nb::gil_scoped_release>());
 }
 

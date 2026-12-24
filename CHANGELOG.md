@@ -18,7 +18,17 @@ releases may include breaking changes.
 
 - 🐛 Keep stable ABI wheels built on Python 3.15 importable on older supported versions and
   prevent reuse of incompatible editable wheels ([#659]) ([**@marcelwa**])
-
+- 🐛 Pickle and index-list encode AIGs with inputs created after gates or optimized in place instead of crashing, and
+  raise `ValueError` for cuts whose leaves do not cover the root ([#667]) ([**@marcelwa**])
+- 🐛 Return correct results from `simulate`, `simulate_nodes`, and `simulate_sequential` instead of crashing or
+  computing wrong values when in-place optimization leaves gates that precede their fanins ([#666])
+  ([**@marcelwa**])
+- 🐛 Write correct AIGER files, and thus pass correct networks to ABC, for networks with inputs created after gates or
+  optimized in place, and raise `ValueError` for unpaired registers and names with line breaks ([#663]) ([**@marcelwa**])
+- 🐛 Connect each register input to its own register output in `SequentialAig.to_edge_list()`, and raise `ValueError`
+  for a register input without a register output ([#664]) ([**@marcelwa**])
+- 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
+  keep the source network of a depth or fanout view alive ([#641]) ([**@marcelwa**])
 - 🐛 Raise `IndexError` for out-of-range AIG nodes, signals, and interface indices instead of crashing or
   returning another node's data ([#640]) ([**@marcelwa**])
 - 📝 Correct type annotations for filesystem paths and native network data, and declare the standard
@@ -306,7 +316,12 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#667]: https://github.com/marcelwa/aigverse/pull/667
+[#666]: https://github.com/marcelwa/aigverse/pull/666
+[#664]: https://github.com/marcelwa/aigverse/pull/664
+[#663]: https://github.com/marcelwa/aigverse/pull/663
 [#659]: https://github.com/marcelwa/aigverse/pull/659
+[#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
 [#609]: https://github.com/marcelwa/aigverse/pull/609

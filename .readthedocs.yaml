@@ -34,14 +34,12 @@ build:
       # Read the Docs offers no build cache. The post_checkout job skips the build
       # unless the commit touches the documentation.
       #
-      # This is the single most expensive step of the build, so it is trimmed where
-      # that is free: ABC defaults to `OPTFLAGS = -g -O`, and the debug information
-      # costs roughly 15% of the compile for something no documentation build ever
-      # reads. The examples here are small enough that ABC's own speed is irrelevant.
-      - ABC_REV=abf8cc68d6ec3882820c24b99bb707cd76a95e34
+      # The small examples need no optimization. Compiling ABC with debug info
+      # or optimizations can exhaust the 15-minute budget before Sphinx finishes.
+      - ABC_REV=7941b266032607e8ba529f9b5ad6f2258ceed7a4
         && git clone --filter=blob:none https://github.com/berkeley-abc/abc.git "$HOME/abc"
         && git -C "$HOME/abc" checkout --detach "$ABC_REV"
-        && make -C "$HOME/abc" -j"$(nproc)" ABC_USE_NO_READLINE=1 OPTFLAGS=-O
+        && make -C "$HOME/abc" -j"$(nproc)" ABC_USE_NO_READLINE=1 OPTFLAGS=-O0
     build:
       html:
         - AIGVERSE_ABC="$HOME/abc/abc" uv run --frozen --no-dev --group docs -m sphinx -T -b html -d docs/_build/doctrees -D language=en docs $READTHEDOCS_OUTPUT/html

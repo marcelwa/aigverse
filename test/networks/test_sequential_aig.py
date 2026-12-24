@@ -157,6 +157,11 @@ def test_sequential_aig_clone_and_copy_preserve_wrapper_type(
         assert candidate.num_registers == 1
         assert candidate.num_pos == 1
         assert candidate.num_pis == 1
+        candidate.create_ro()
+        candidate.create_ri(candidate.get_constant(False))
+        assert candidate.num_registers == 2
+    assert saig.num_registers == 1
+    assert saig.size == cloned.size - 1
 
 
 def test_sequential_aig_pickle_raises(
@@ -400,3 +405,26 @@ def test_sequential_aig_register_accessors_during_construction() -> None:
     assert ri_first.ri_at(0) == ri_first.get_constant(False)
     with pytest.raises(IndexError):
         ri_first.ro_at(0)
+
+
+def test_sequential_aig_to_edge_list_registers_with_shared_driver() -> None:
+    saig = SequentialAig()
+    x = saig.create_pi()
+    saig.create_pi()
+    saig.create_ro()
+    saig.create_ro()
+    saig.create_ri(x)
+    saig.create_ri(x)
+
+    assert [(edge.source, edge.target) for edge in saig.to_edge_list()] == [(1, 3), (1, 4)]
+
+
+def test_sequential_aig_to_edge_list_unpaired_registers() -> None:
+    ro_only = SequentialAig()
+    ro_only.create_ro()
+    assert len(ro_only.to_edge_list()) == 0
+
+    ri_only = SequentialAig()
+    ri_only.create_ri(ri_only.create_pi())
+    with pytest.raises(ValueError, match="register input has no register output"):
+        ri_only.to_edge_list()
