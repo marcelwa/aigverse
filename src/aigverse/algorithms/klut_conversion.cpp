@@ -20,7 +20,7 @@ void bind_conversion(nanobind::module_& m)
         {
             const auto                         snapshot = clone_network(ntk);
             const nanobind::gil_scoped_release release{};
-            // Converting without names keeps gates that reduce to wires from renaming the inputs they forward.
+            // The conversion would also carry over the names of gates, which it resynthesizes.
             auto result = mockturtle::convert_klut_to_graph<Result>(static_cast<const klut&>(snapshot));
             if constexpr (std::is_same_v<Result, named_aig>)
             {
