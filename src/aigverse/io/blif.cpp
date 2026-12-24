@@ -1,23 +1,21 @@
 #include "aigverse/clone.hpp"
 #include "aigverse/types.hpp"
 
-#include <fmt/format.h>
 #include <lorina/blif.hpp>
 #include <lorina/common.hpp>
 #include <lorina/diagnostics.hpp>
 #include <mockturtle/io/blif_reader.hpp>
 #include <mockturtle/io/write_blif.hpp>
+#include <mockturtle/utils/name_utils.hpp>
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/filesystem.h>  // NOLINT(misc-include-cleaner)
 
-#include <algorithm>
-#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <sstream>
 #include <stdexcept>
-#include <string>
-#include <unordered_map>
+#include <type_traits>
 
 namespace aigverse
 {
@@ -46,98 +44,6 @@ named_klut read_blif_into_klut(const std::filesystem::path& filename)
     return ntk;
 }
 
-bool valid_name(const std::string& name)
-{
-    return !name.empty() && std::none_of(name.begin(), name.end(),
-                                         [](const char c)
-                                         {
-                                             const auto byte = static_cast<unsigned char>(c);
-                                             return byte <= 0x20 || byte == 0x7f || c == '#' || c == '\\';
-                                         });
-}
-
-/**
- * Keeps the interface names and names every other node apart from them: the native writer assumes that names are
- * distinct and would silently connect equal ones.
- */
-named_klut with_blif_names(const named_klut& ntk)
-{
-    named_klut                                result(static_cast<const klut&>(ntk));
-    std::unordered_map<std::string, uint64_t> drivers{{"new_n0", 0}, {"new_n1", 1}};
-
-    const auto define = [&drivers](const std::string& name, const uint64_t driver)
-    {
-        if (!valid_name(name))
-        {
-            throw nb::value_error("Invalid BLIF interface name");
-        }
-        if (drivers.emplace(name, driver).first->second != driver)
-        {
-            throw nb::value_error(fmt::format("BLIF interface name '{}' has conflicting drivers", name).c_str());
-        }
-        return name;
-    };
-    const auto generate = [&drivers](std::string name)
-    {
-        while (drivers.count(name) != 0)
-        {
-            name += '_';
-        }
-        return name;
-    };
-
-    ntk.foreach_pi(
-        [&](const auto n)
-        {
-            if (ntk.has_name(n))
-            {
-                result.set_name(n, define(ntk.get_name(n), n));
-            }
-        });
-    ntk.foreach_po(
-        [&](const auto f, const auto index)
-        {
-            if (ntk.has_output_name(index))
-            {
-                result.set_output_name(index, define(ntk.get_output_name(index), f));
-            }
-        });
-    ntk.foreach_pi(
-        [&](const auto n)
-        {
-            if (!ntk.has_name(n))
-            {
-                result.set_name(n, generate(fmt::format("pi{}", n)));
-            }
-        });
-    ntk.foreach_po(
-        [&](const auto, const auto index)
-        {
-            if (!ntk.has_output_name(index))
-            {
-                result.set_output_name(index, generate(fmt::format("po{}", index)));
-            }
-        });
-    // A gate that carries the name of an output it drives needs no buffer in front of that output.
-    ntk.foreach_po(
-        [&](const auto f, const auto index)
-        {
-            if (!ntk.is_constant(f) && !result.has_name(f))
-            {
-                result.set_name(f, result.get_output_name(index));
-            }
-        });
-    ntk.foreach_gate(
-        [&](const auto n)
-        {
-            if (!result.has_name(n))
-            {
-                result.set_name(n, generate(fmt::format("new_n{}", n)));
-            }
-        });
-    return result;
-}
-
 template <typename Ntk>
 void bind_write_blif(nb::module_& m)
 {
@@ -146,13 +52,22 @@ void bind_write_blif(nb::module_& m)
         "write_blif",
         [](const Ntk& ntk, const std::filesystem::path& filename)
         {
-            const auto    output = with_blif_names(named_klut(isolate(ntk)));
+            const auto isolated = isolate(ntk);
+            // Gate names are not part of the interface and would cost a buffer in front of the outputs.
+            named_klut output(static_cast<const klut&>(isolated));
+            if constexpr (std::is_same_v<Ntk, named_klut>)
+            {
+                mockturtle::restore_pio_names_by_order(isolated, output);
+            }
+            // Buffered in memory because the writer rejects invalid names, which must not leave a file behind.
+            std::ostringstream buffer;
+            mockturtle::write_blif(output, buffer);
             std::ofstream stream(filename);
             if (!stream)
             {
                 throw std::runtime_error("Error opening BLIF output file");
             }
-            mockturtle::write_blif(output, stream);
+            stream << buffer.str();
             stream.close();
             if (!stream)
             {

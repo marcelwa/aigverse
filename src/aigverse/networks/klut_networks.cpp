@@ -1,12 +1,10 @@
 #include "aigverse/networks/network_bindings.hpp"
 #include "aigverse/types.hpp"
 
-#include <kitty/constructors.hpp>
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/vector.h>  // NOLINT(misc-include-cleaner)
 
 #include <cstdint>
-#include <utility>
 #include <vector>
 
 namespace aigverse
@@ -28,15 +26,6 @@ uint64_t create_node(klut& ntk, const std::vector<uint64_t>& children, const tru
     }
     detail::check_arg(ntk, children);
     return ntk.create_node(children, function);
-}
-
-auto comparison_gate(const char* binary)
-{
-    // The native comparators at the pinned revision reverse the ordered truth-table variables.
-    truth_table function(2);
-    kitty::create_from_binary_string(function, binary);
-    return [function = std::move(function)](klut& ntk, const uint64_t a, const uint64_t b)
-    { return create_node(ntk, {a, b}, function); };
 }
 }  // namespace
 
@@ -67,8 +56,9 @@ Raises:
         // Return by value so Python cannot mutate the shared truth-table cache.
         .def("node_function", detail::checked(&klut::node_function), nb::arg("n"),
              R"pb(Returns an independent copy of the node's local truth table.)pb")
-        .def("create_lt", comparison_gate("0100"), nb::arg("a"), nb::arg("b"), R"pb(Creates a LUT computing a < b.)pb")
-        .def("create_le", comparison_gate("1101"), nb::arg("a"), nb::arg("b"),
+        .def("create_lt", detail::checked(&klut::create_lt), nb::arg("a"), nb::arg("b"),
+             R"pb(Creates a LUT computing a < b.)pb")
+        .def("create_le", detail::checked(&klut::create_le), nb::arg("a"), nb::arg("b"),
              R"pb(Creates a LUT computing a <= b.)pb");
     detail::bind_structure(network, "Klut");
     detail::bind_views<klut>(m, "Klut");
