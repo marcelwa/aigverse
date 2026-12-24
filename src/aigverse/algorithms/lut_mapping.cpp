@@ -25,8 +25,9 @@ namespace
 {
 namespace nb = nanobind;
 
+// The engines add round counts in 32 bits without checking for overflow, so they are limited to 16 bits here.
 klut map_luts(const aig& ntk, const std::string& algorithm, const uint32_t cut_size, const uint32_t cut_limit,
-              const uint32_t area_flow_rounds, const std::optional<uint32_t> ela_rounds, const bool verbose,
+              const uint16_t area_flow_rounds, const std::optional<uint16_t> ela_rounds, const bool verbose,
               const bool area_oriented_mapping, const uint32_t required_delay, const uint32_t area_share_rounds,
               const bool recompute_cuts, const bool compute_truth, const uint32_t conflict_limit,
               const uint32_t window_size)
