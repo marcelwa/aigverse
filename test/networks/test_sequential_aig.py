@@ -407,6 +407,43 @@ def test_sequential_aig_register_accessors_during_construction() -> None:
         ri_first.ro_at(0)
 
 
+def test_sequential_aig_index_methods_reject_absent_handles(
+    sequential_aig_ci_co_fixture: tuple[SequentialAig, AigSignal, AigSignal, AigSignal],
+) -> None:
+    saig, pi1, pi2, ro1 = sequential_aig_ci_co_fixture
+
+    for method, handle, message in (
+        ("pi_index", saig.get_node(ro1), "primary input"),
+        ("ci_index", 0, "combinational input"),
+        ("ro_index", saig.get_node(pi1), "register output"),
+        ("ro_index", 0, "register output"),
+        ("po_index", pi2, "primary output"),
+        ("co_index", ro1, "combinational output"),
+        ("ri_index", pi1, "register input"),
+        ("ro_to_ri", pi1, "not a register output"),
+        ("ri_to_ro", pi1, "does not drive a register input"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            getattr(saig, method)(handle)
+
+    for method in ("po_index", "co_index", "ri_index", "ro_to_ri", "ri_to_ro"):
+        with pytest.raises(IndexError):
+            getattr(saig, method)(AigSignal(saig.size, False))
+
+
+def test_sequential_aig_register_conversion_rejects_unpaired_registers() -> None:
+    ro_only = SequentialAig()
+    ro = ro_only.create_ro()
+    with pytest.raises(ValueError, match="no register input"):
+        ro_only.ro_to_ri(ro)
+
+    ri_only = SequentialAig()
+    ri = ri_only.get_constant(False)
+    ri_only.create_ri(ri)
+    with pytest.raises(ValueError, match="no register output"):
+        ri_only.ri_to_ro(ri)
+
+
 def test_sequential_aig_to_edge_list_registers_with_shared_driver() -> None:
     saig = SequentialAig()
     x = saig.create_pi()

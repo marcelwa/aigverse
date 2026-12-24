@@ -1,10 +1,11 @@
 #pragma once
 
+#include "aigverse/clone.hpp"
+#include "aigverse/networks/network_bindings.hpp"
 #include "aigverse/types.hpp"
 
 #include <mockturtle/algorithms/simulation.hpp>  // NOLINT(misc-include-cleaner)
 #include <mockturtle/utils/node_map.hpp>         // NOLINT(misc-include-cleaner)
-#include <mockturtle/views/depth_view.hpp>
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
 
@@ -383,15 +384,12 @@ nanobind::dict to_graph_tensors(const Ntk& ntk, const node_tensor_encoding node_
     // storage treatment as the edge buffers.
     owned_buffer<float> node_attr{node_count * node_dim};
 
-    std::optional<mockturtle::depth_view<Ntk>> depth_ntk{};
+    // The view's node maps refer to the network it is built from, so the snapshot must outlive the view.
+    std::optional<Ntk>                        snapshot{};
+    std::optional<detail::depth_network<Ntk>> depth_ntk{};
     if (levels)
     {
-        // The depth view writes traversal state into its network.
-#ifdef NB_FREE_THREADED
-        depth_ntk.emplace(ntk.clone());
-#else
-        depth_ntk.emplace(ntk);
-#endif
+        depth_ntk.emplace(snapshot.emplace(isolate(ntk)));
     }
 
     const auto* simulated_nodes = node_tts ? &node_truth_tables.value() : nullptr;

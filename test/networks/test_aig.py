@@ -15,7 +15,7 @@ from aigverse.algorithms import (
     sop_refactoring,
 )
 from aigverse.generators import random_aig
-from aigverse.networks import Aig, AigSignal
+from aigverse.networks import Aig, AigSignal, DepthAig, FanoutAig, NamedAig
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -450,6 +450,21 @@ def test_aig_setstate_exceptions(state: tuple[Any, ...], message: str) -> None:
         pickle.loads(pickle.dumps(Dummy()))
 
 
+@pytest.mark.parametrize("view", [NamedAig, DepthAig, FanoutAig])
+def test_aig_views_refuse_pickling(simple_and_aig: Aig, view: Any) -> None:
+    class Dummy:
+        pass
+
+    with pytest.raises(ValueError, match="views cannot be pickled"):
+        pickle.dumps(view(simple_and_aig))
+
+    # Payloads written before views refused pickling carry the state of an Aig.
+    copyreg.pickle(Dummy, lambda _: (view.__new__, (view,), simple_and_aig.__getstate__()))
+    payload = pickle.dumps(Dummy())
+    with pytest.raises(ValueError, match="views cannot be pickled"):
+        pickle.loads(payload)
+
+
 @pytest.mark.parametrize(
     "method",
     [
@@ -506,3 +521,16 @@ def test_aig_rejects_out_of_range_indices_and_clone_children(aig_with_single_and
     for source, children in ((aig.get_node(f), [f]), (aig.pi_at(0), [])):
         with pytest.raises(ValueError, match="one child per fanin"):
             aig.clone_node(aig, source, children)
+
+
+def test_aig_po_index_rejects_signals_without_output(aig_with_single_and: tuple[Aig, AigSignal]) -> None:
+    aig, f = aig_with_single_and
+    with pytest.raises(ValueError, match="primary output"):
+        aig.po_index(aig.create_and(f, ~aig.make_signal(aig.pi_at(0))))
+
+
+def test_aig_pi_index_rejects_non_inputs(aig_with_single_and: tuple[Aig, AigSignal]) -> None:
+    aig, f = aig_with_single_and
+    for node in (aig.get_node(f), 0):
+        with pytest.raises(ValueError, match="primary input"):
+            aig.pi_index(node)
