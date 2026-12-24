@@ -316,9 +316,9 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 <!-- PR links -->
 
 [#664]: https://github.com/marcelwa/aigverse/pull/664
+[#663]: https://github.com/marcelwa/aigverse/pull/663
 [#662]: https://github.com/marcelwa/aigverse/pull/662
 [#660]: https://github.com/marcelwa/aigverse/pull/660
-[#663]: https://github.com/marcelwa/aigverse/pull/663
 [#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
