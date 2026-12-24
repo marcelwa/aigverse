@@ -340,8 +340,8 @@ def lut_mapping(
             SAT modes improve a classic seed on the original AIG before collapsing it.
         cut_size: Maximum LUT fanin count, from 2 to 16.
         cut_limit: Retained nontrivial cuts per node, from 1 to 31 for heuristic or 1 to 24 otherwise.
-        area_flow_rounds: Additional area-flow passes after initialization.
-        ela_rounds: Exact local area passes. Defaults to 2 for heuristic, 1 otherwise.
+        area_flow_rounds: Additional area-flow passes after initialization, at most 65535.
+        ela_rounds: Exact local area passes, at most 65535. Defaults to 2 for heuristic, 1 otherwise.
         verbose: Whether to print native progress information.
         area_oriented_mapping: Heuristic only; optimize area instead of depth.
         required_delay: Heuristic only; target depth up to which delay is traded for area, or 0 for the
@@ -351,7 +351,7 @@ def lut_mapping(
         recompute_cuts: Heuristic only; recompute cuts at each pass.
         compute_truth: Heuristic only; use cut truth tables to drop inputs a cut does not depend on.
             Every returned LUT has its truth table regardless of this setting.
-        conflict_limit: SAT modes only; conflicts per solve, where 0 means unlimited. Ignored otherwise.
+        conflict_limit: SAT modes only; conflicts per solve, less than 2**31, or 0 for no limit. Ignored otherwise.
         window_size: ``"sat_windowed"`` only; maximum number of AIG gates per window. Ignored otherwise.
             Cells whose cone exceeds it keep their classic mapping.
 
@@ -359,7 +359,8 @@ def lut_mapping(
         An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
 
     Raises:
-        ValueError: If the input has registers, a control is out of range, or controls are incompatible.
+        TypeError: If a control has the wrong type or a pass count exceeds 65535.
+        ValueError: If the input has registers, another control is out of range, or controls are incompatible.
     """
 
 @overload
@@ -388,8 +389,8 @@ def lut_mapping(
             SAT modes improve a classic seed on the original AIG before collapsing it.
         cut_size: Maximum LUT fanin count, from 2 to 16.
         cut_limit: Retained nontrivial cuts per node, from 1 to 31 for heuristic or 1 to 24 otherwise.
-        area_flow_rounds: Additional area-flow passes after initialization.
-        ela_rounds: Exact local area passes. Defaults to 2 for heuristic, 1 otherwise.
+        area_flow_rounds: Additional area-flow passes after initialization, at most 65535.
+        ela_rounds: Exact local area passes, at most 65535. Defaults to 2 for heuristic, 1 otherwise.
         verbose: Whether to print native progress information.
         area_oriented_mapping: Heuristic only; optimize area instead of depth.
         required_delay: Heuristic only; target depth up to which delay is traded for area, or 0 for the
@@ -399,7 +400,7 @@ def lut_mapping(
         recompute_cuts: Heuristic only; recompute cuts at each pass.
         compute_truth: Heuristic only; use cut truth tables to drop inputs a cut does not depend on.
             Every returned LUT has its truth table regardless of this setting.
-        conflict_limit: SAT modes only; conflicts per solve, where 0 means unlimited. Ignored otherwise.
+        conflict_limit: SAT modes only; conflicts per solve, less than 2**31, or 0 for no limit. Ignored otherwise.
         window_size: ``"sat_windowed"`` only; maximum number of AIG gates per window. Ignored otherwise.
             Cells whose cone exceeds it keep their classic mapping.
 
@@ -407,7 +408,8 @@ def lut_mapping(
         An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
 
     Raises:
-        ValueError: If the input has registers, a control is out of range, or controls are incompatible.
+        TypeError: If a control has the wrong type or a pass count exceeds 65535.
+        ValueError: If the input has registers, another control is out of range, or controls are incompatible.
     """
 
 @overload

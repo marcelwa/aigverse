@@ -6,7 +6,17 @@ import pytest
 
 from aigverse.algorithms import equivalence_checking, lut_mapping, simulate
 from aigverse.generators import ripple_carry_multiplier
-from aigverse.networks import Aig, DepthAig, DepthKlut, FanoutAig, Klut, NamedAig, NamedKlut, SequentialAig
+from aigverse.networks import (
+    Aig,
+    AigIndexList,
+    DepthAig,
+    DepthKlut,
+    FanoutAig,
+    Klut,
+    NamedAig,
+    NamedKlut,
+    SequentialAig,
+)
 
 if TYPE_CHECKING:
     from typing import Literal
@@ -20,8 +30,8 @@ ALGORITHMS: tuple[Algorithm, ...] = ("heuristic", "classic", "sat", "sat_windowe
     ("algorithm", "compute_truth"),
     [("heuristic", False), ("heuristic", True), ("classic", False), ("sat", False), ("sat_windowed", False)],
 )
-def test_mapping_removes_non_prefix_support(algorithm: Algorithm, *, compute_truth: bool) -> None:
-    """Test that every engine drops LUT inputs the function does not depend on."""
+def test_mapping_aligns_functions_with_fanins(algorithm: Algorithm, *, compute_truth: bool) -> None:
+    """Test LUT widths when the function does not depend on every cut input, which only heuristic drops."""
     ntk = Aig()
     a, b = ntk.create_pi(), ntk.create_pi()
     ntk.create_po(ntk.create_or(ntk.create_and(a, b), ntk.create_and(~a, b)))
@@ -29,6 +39,8 @@ def test_mapping_removes_non_prefix_support(algorithm: Algorithm, *, compute_tru
     mapped = lut_mapping(ntk, algorithm=algorithm, compute_truth=compute_truth)
 
     assert all(mapped.node_function(n).num_vars() == mapped.fanin_size(n) for n in mapped.gates())
+    if algorithm == "heuristic":
+        assert [mapped.fanin_size(n) for n in mapped.gates()] == [1]
     assert simulate(mapped) == simulate(ntk)
     assert equivalence_checking(ntk, mapped) is True
 
@@ -154,6 +166,23 @@ def test_mapping_rejects_overflowing_rounds(simple_and_aig: Aig, option: str) ->
         lut_mapping(simple_and_aig, algorithm="classic", **options)
 
 
+def test_windowed_mapping_keeps_gates_used_outside_the_window() -> None:
+    """Test a network in which a gate is duplicated into a window and also drives a LUT outside of it."""
+    # fmt: off
+    ntk = AigIndexList([
+        6, 14, 49, 3, 8, 2, 9, 15, 17, 4, 18, 2, 7, 4, 10, 12, 24, 23, 26, 22, 27, 29, 31, 21, 32, 12, 21, 11,
+        37, 34, 38, 34, 40, 6, 8, 12, 38, 25, 46, 24, 47, 49, 51, 38, 53, 45, 54, 44, 55, 57, 59, 21, 25, 12,
+        63, 33, 65, 40, 66, 35, 40, 34, 41, 71, 73, 40, 75, 43, 64, 42, 65, 79, 81, 76, 82, 54, 84, 68, 86,
+        61, 88, 52, 83, 53, 82, 93, 95, 88, 97, 89, 96, 99, 101, 20, 63, 21, 62, 105, 107, 47, 109, 42, 90,
+        62, 18, 0, 0, 36, 22, 38, 0, 60, 68, 102, 110
+    ]).to_aig()
+    # fmt: on
+
+    mapped = lut_mapping(ntk, algorithm="sat_windowed", cut_size=4, window_size=64)
+
+    assert equivalence_checking(ntk, mapped) is True
+
+
 def test_mapping_rejects_sequential_input() -> None:
     """Test that networks with registers are rejected."""
     ntk = SequentialAig()
@@ -168,6 +197,7 @@ def test_controls_reach_the_engines() -> None:
 
     def gates_and_depth(**options: Any) -> tuple[int, int]:
         mapped = lut_mapping(multiplier, **options)
+        assert equivalence_checking(multiplier, mapped) is True
         return mapped.num_gates, DepthKlut(mapped).num_levels
 
     fast_gates, fast_depth = gates_and_depth()
@@ -196,6 +226,8 @@ def test_more_effort_reduces_area(algorithm: Algorithm, option: str, values: tup
     """Test that each effort control reaches its engine."""
     multiplier = ripple_carry_multiplier(6)
     options: list[dict[str, Any]] = [{option: value} for value in values]
-    gates = [lut_mapping(multiplier, algorithm=algorithm, **o).num_gates for o in options]
+    mapped = [lut_mapping(multiplier, algorithm=algorithm, **o) for o in options]
+    gates = [m.num_gates for m in mapped]
 
+    assert all(equivalence_checking(multiplier, m) for m in mapped)
     assert gates == sorted(set(gates), reverse=True)
