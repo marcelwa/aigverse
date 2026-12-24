@@ -16,6 +16,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Write correct AIGER files, and thus pass correct networks to ABC, for networks with inputs created after gates or
+  optimized in place, and raise `ValueError` for unpaired registers and names with line breaks ([#663]) ([**@marcelwa**])
 - 🐛 Connect each register input to its own register output in `SequentialAig.to_edge_list()`, and raise `ValueError`
   for a register input without a register output ([#664]) ([**@marcelwa**])
 - 🐛 Make `clone()` and copies of named, depth, fanout, and sequential AIG views independent of their source, and
@@ -308,6 +310,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 <!-- PR links -->
 
 [#664]: https://github.com/marcelwa/aigverse/pull/664
+[#663]: https://github.com/marcelwa/aigverse/pull/663
 [#641]: https://github.com/marcelwa/aigverse/pull/641
 [#640]: https://github.com/marcelwa/aigverse/pull/640
 [#635]: https://github.com/marcelwa/aigverse/pull/635
