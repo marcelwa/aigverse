@@ -4,7 +4,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from aigverse.algorithms import simulate, simulate_nodes
+from aigverse.algorithms import aig_resubstitution, simulate, simulate_nodes
+from aigverse.generators import random_aig
 from aigverse.networks import Aig, DepthAig, DepthKlut, Klut
 from aigverse.utils import TruthTable
 
@@ -154,6 +155,22 @@ def test_multi_output_aig(and_or_two_output_aig: Aig) -> None:
         assert len(sim) == 2
         assert sim[0] == conjunction
         assert sim[1] == disjunction
+
+
+def test_simulate_gates_that_precede_their_fanins() -> None:
+    aig = random_aig(num_pis=6, num_gates=80, seed=2)
+    expected = simulate(aig)
+
+    # in-place optimization leaves dead nodes behind and gates with a lower index than their fanins
+    aig_resubstitution(aig, inplace=True)
+    assert any(aig.get_node(f) > n for n in aig.gates() for f in aig.fanins(n))
+
+    assert simulate(aig) == expected
+
+    n_map = simulate_nodes(aig)
+    assert [
+        ~n_map[aig.get_node(po)] if aig.is_complemented(po) else n_map[aig.get_node(po)] for po in aig.pos()
+    ] == expected
 
 
 def test_klut_preserves_fanin_order(asymmetric_klut: Klut) -> None:

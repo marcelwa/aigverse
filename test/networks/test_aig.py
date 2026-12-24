@@ -3,12 +3,22 @@ from __future__ import annotations
 import copy
 import copyreg
 import pickle
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from aigverse.algorithms import cleanup_dangling, equivalence_checking, simulate
+from aigverse.algorithms import (
+    aig_resubstitution,
+    cleanup_dangling,
+    equivalence_checking,
+    simulate,
+    sop_refactoring,
+)
+from aigverse.generators import random_aig
 from aigverse.networks import Aig, AigSignal, DepthAig, FanoutAig, NamedAig
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def test_aig_constants() -> None:
@@ -380,6 +390,42 @@ def test_pickle_multiple_aigs(simple_and_aig: Aig, simple_or_aig: Aig, simple_xo
     assert equivalence_checking(aig1, unpickled_aig1) is True
     assert equivalence_checking(aig2, unpickled_aig2) is True
     assert equivalence_checking(aig3, unpickled_aig3) is True
+
+
+def test_index_list_keeps_dangling_gates_of_ordered_network() -> None:
+    aig = Aig()
+    a, b = aig.create_pi(), aig.create_pi()
+    aig.create_and(a, b)
+    aig.create_po(aig.create_and(a, ~b))
+
+    assert aig.to_index_list().raw() == [2, 1, 2, 2, 4, 2, 5, 8]
+
+
+def test_index_list_with_input_created_after_gate() -> None:
+    aig = Aig()
+    a, b = aig.create_pi(), aig.create_pi()
+    gate = aig.create_and(a, b)
+    c = aig.create_pi()
+    aig.create_po(aig.create_and(gate, ~c))
+
+    assert equivalence_checking(aig, aig.to_index_list().to_aig()) is True
+    assert equivalence_checking(aig, pickle.loads(pickle.dumps(aig))) is True
+    assert aig.pis() == [1, 2, 4]
+
+
+@pytest.mark.parametrize("optimize", [aig_resubstitution, sop_refactoring])
+def test_index_list_after_inplace_optimization(optimize: Callable[..., Aig | None]) -> None:
+    has_gaps = False
+    for seed in range(10):
+        aig = random_aig(num_pis=6, num_gates=80, seed=seed)
+        optimize(aig, inplace=True)
+        gates = aig.gates()
+        has_gaps |= gates != list(range(7, 7 + len(gates)))
+
+        assert equivalence_checking(aig, aig.to_index_list().to_aig()) is True
+        assert equivalence_checking(aig, pickle.loads(pickle.dumps(aig))) is True
+
+    assert has_gaps
 
 
 @pytest.mark.parametrize(
