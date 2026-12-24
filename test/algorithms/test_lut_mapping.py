@@ -146,6 +146,14 @@ def test_mapping_rejects_invalid_controls(simple_and_aig: Aig, options: dict[str
         lut_mapping(simple_and_aig, **options)
 
 
+@pytest.mark.parametrize("option", ["area_flow_rounds", "ela_rounds"])
+def test_mapping_rejects_overflowing_rounds(simple_and_aig: Aig, option: str) -> None:
+    """Test that round counts that would overflow in the engines are rejected instead of skipping passes."""
+    options: dict[str, Any] = {option: 2**32 - 1}
+    with pytest.raises(TypeError):
+        lut_mapping(simple_and_aig, algorithm="classic", **options)
+
+
 def test_mapping_rejects_sequential_input() -> None:
     """Test that networks with registers are rejected."""
     ntk = SequentialAig()
