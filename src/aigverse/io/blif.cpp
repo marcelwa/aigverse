@@ -53,15 +53,19 @@ void bind_write_blif(nb::module_& m)
         [](const Ntk& ntk, const std::filesystem::path& filename)
         {
             const auto isolated = isolate(ntk);
-            // Gate names are not part of the interface and would cost a buffer in front of the outputs.
-            named_klut output(static_cast<const klut&>(isolated));
-            if constexpr (std::is_same_v<Ntk, named_klut>)
-            {
-                mockturtle::restore_pio_names_by_order(isolated, output);
-            }
             // Buffered in memory because the writer rejects invalid names, which must not leave a file behind.
             std::ostringstream buffer;
-            mockturtle::write_blif(output, buffer);
+            if constexpr (std::is_same_v<Ntk, named_klut>)
+            {
+                // Gate names are not part of the interface and would cost a buffer in front of the outputs.
+                named_klut output(static_cast<const klut&>(isolated));
+                mockturtle::restore_pio_names_by_order(isolated, output);
+                mockturtle::write_blif(output, buffer);
+            }
+            else
+            {
+                mockturtle::write_blif(isolated, buffer);
+            }
             std::ofstream stream(filename);
             if (!stream)
             {
