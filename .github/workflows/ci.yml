@@ -29,7 +29,7 @@ jobs:
     name: 🔍 Change
     permissions:
       pull-requests: read # required by dorny/paths-filter to list the pull request's files
-    uses: ./.github/workflows/change-detection.yml
+    uses: $/.github/workflows/change-detection.yml
 
   # `nox -s tests` and `nox -s minimums` across every supported interpreter. The caller
   # job's name is the group its checks appear under, so it stays a short label and
@@ -52,7 +52,7 @@ jobs:
             windows-2025,
             windows-11-arm,
           ]
-    uses: ./.github/workflows/python-tests.yml
+    uses: $/.github/workflows/python-tests.yml
     with:
       runs-on: ${{ matrix.runs-on }}
 
@@ -71,7 +71,7 @@ jobs:
       contents: read # required to check out the repository
     needs: change-detection
     if: fromJSON(needs.change-detection.outputs.run-python-linter)
-    uses: ./.github/workflows/python-linter.yml
+    uses: $/.github/workflows/python-linter.yml
 
   cpp-linter:
     name: 🚨 Clang-Tidy
@@ -80,7 +80,7 @@ jobs:
       pull-requests: write # required to post/update the clang-tidy thread comment on the PR
     needs: change-detection
     if: fromJSON(needs.change-detection.outputs.run-cpp-linter)
-    uses: ./.github/workflows/cpp-linter.yml
+    uses: $/.github/workflows/cpp-linter.yml
 
   benchmark-tests:
     name: 📊 Benchmarks
@@ -99,7 +99,7 @@ jobs:
             windows-2025,
             windows-11-arm,
           ]
-    uses: ./.github/workflows/benchmark-tests.yml
+    uses: $/.github/workflows/benchmark-tests.yml
     with:
       runs-on: ${{ matrix.runs-on }}
 
@@ -115,7 +115,7 @@ jobs:
         # Windows is deliberately absent: ABC has no supported MSVC build, and
         # users on Windows bring their own binary, so there is nothing to install.
         runs-on: [ubuntu-26.04, macos-15]
-    uses: ./.github/workflows/abc-tests.yml
+    uses: $/.github/workflows/abc-tests.yml
     with:
       runs-on: ${{ matrix.runs-on }}
 
@@ -127,7 +127,7 @@ jobs:
       security-events: write # required to upload the SARIF results
     needs: change-detection
     if: fromJSON(needs.change-detection.outputs.run-codeql)
-    uses: ./.github/workflows/codeql.yml
+    uses: $/.github/workflows/codeql.yml
 
   packaging-sdist:
     name: 📦 Packaging
@@ -135,7 +135,7 @@ jobs:
       contents: read # required to check out the repository
     needs: change-detection
     if: fromJSON(needs.change-detection.outputs.run-packaging)
-    uses: ./.github/workflows/packaging-sdist.yml
+    uses: $/.github/workflows/packaging-sdist.yml
 
   packaging-wheels:
     name: 🛞 Packaging
@@ -154,7 +154,7 @@ jobs:
             windows-2025,
             windows-11-arm,
           ]
-    uses: ./.github/workflows/packaging-wheels.yml
+    uses: $/.github/workflows/packaging-wheels.yml
     with:
       runs-on: ${{ matrix.runs-on }}
 
@@ -165,7 +165,7 @@ jobs:
       security-events: write # required to upload results to the code scanning API
     needs: change-detection
     if: fromJSON(needs.change-detection.outputs.run-workflows)
-    uses: ./.github/workflows/zizmor.yml
+    uses: $/.github/workflows/zizmor.yml
 
   # This job does nothing and is only used for branch protection. `if: always()` is what
   # makes it usable as a required check: without it a failed dependency would *skip* the
