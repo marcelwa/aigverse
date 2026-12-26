@@ -2,6 +2,15 @@
 
 This document describes breaking changes and how to upgrade.
 
+## 0.2.0
+
+`NamedAig`, `DepthAig`, and `FanoutAig` views can no longer be pickled or unpickled. Use
+`pickle.dumps(Aig(view))` to save the underlying network without view metadata. Save any names you need separately.
+
+`SequentialAig.po_index(signal)` now raises `ValueError` when the signal drives a register input but no primary
+output. Use `co_index(signal)` for the combined index across primary outputs and register inputs, or
+`ri_index(signal)` for the index among register inputs alone.
+
 ## 0.1.8
 
 Python 3.10 is no longer supported. Upgrade to Python 3.11 or newer before updating `aigverse`.
