@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
 
 from aigverse import abc
 from aigverse.algorithms import equivalence_checking, simulate_sequential
 from aigverse.generators import ripple_carry_multiplier
-from aigverse.networks import Aig, DepthAig, NamedAig, SequentialAig
+from aigverse.networks import Aig, DepthAig, NamedAig, NamedKlut, SequentialAig
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -135,7 +135,7 @@ def test_gia_scripts_fail_without_the_flag(and_aig: AigType) -> None:
 
 
 def test_gia_transfer_keeps_names() -> None:
-    """`&read`/`&write` carry the symbol table, unlike the `&get`/`&put` bridge."""
+    """The GIA store keeps input and output names and order."""
     ntk = NamedAig()
     x0 = ntk.create_pi()
     x1 = ntk.create_pi()
@@ -153,12 +153,62 @@ def test_gia_transfer_keeps_names() -> None:
     assert result.get_output_name(0) == "result"
 
 
+@pytest.mark.parametrize("output_type", ["aig", "klut"])
+def test_gia_transfer_keeps_partial_names(output_type: Literal["aig", "klut"]) -> None:
+    """An unnamed signal does not cost the others their names."""
+    ntk = NamedAig()
+    a, b = ntk.create_pi("alpha"), ntk.create_pi()
+    ntk.create_po(ntk.create_and(a, b), "result")
+    ntk.create_po(a)
+
+    result: Any = abc.run_script(ntk, "&dc2; &if -K 4", gia=True, output_type=output_type)
+
+    assert isinstance(result, NamedAig if output_type == "aig" else NamedKlut)
+    assert result.get_name(result.make_signal(result.pi_at(0))) == "alpha"
+    assert result.get_output_name(0) == "result"
+    assert equivalence_checking(ntk, result) is True
+
+
+@pytest.mark.parametrize("names", [("a", "b", "a", "f"), ("a", "b", "f", "f"), ("a", "a", "f", "g"), None])
+def test_gia_transfer_leaves_names_alone(names: tuple[str, str, str, str] | None) -> None:
+    """The GIA store carries repeated names and does not name an unnamed network."""
+    ntk = NamedAig()
+    a, b = ntk.create_pi(), ntk.create_pi()
+    ntk.create_po(ntk.create_and(a, ~b))
+    ntk.create_po(ntk.create_xor(a, b))
+    if names:
+        for signal, name in zip((a, b), names[:2], strict=True):
+            ntk.set_name(signal, name)
+        for index, name in enumerate(names[2:]):
+            ntk.set_output_name(index, name)
+
+    result = abc.run_script(ntk, "&dc2", gia=True)
+
+    signals = [result.make_signal(node) for node in result.pis()]
+    if names:
+        assert [result.get_name(signal) for signal in signals] == list(names[:2])
+        assert [result.get_output_name(i) for i in range(2)] == list(names[2:])
+    else:
+        assert not any(result.has_name(signal) for signal in signals)
+        assert not any(result.has_output_name(i) for i in range(2))
+    assert equivalence_checking(ntk, result) is True
+
+
+def test_gia_transfer_keeps_output_names_without_inputs() -> None:
+    """Output names survive in a network that has no inputs."""
+    ntk = NamedAig()
+    ntk.create_po(ntk.get_constant(True), "one")
+
+    result = abc.run_script(ntk, "&dc2", gia=True)
+
+    assert result.get_output_name(0) == "one"
+
+
 def test_mapping_is_rejected_rather_than_silently_unmapped() -> None:
     """A mapped netlist cannot be written as AIGER, and must not pass silently.
 
-    Technology and LUT mapping are out of scope until `aigverse` has cell and
-    k-LUT network types; the important part is that the attempt raises instead of
-    handing back a network that quietly lost the mapping.
+    LUT output needs `output_type="klut"`; without it the attempt must raise instead
+    of handing back a network that quietly lost the mapping.
     """
     aig = ripple_carry_multiplier(4)
     with pytest.raises(abc.AbcExecutionError):

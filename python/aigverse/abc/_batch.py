@@ -8,13 +8,14 @@ from concurrent.futures import ALL_COMPLETED, FIRST_EXCEPTION, ThreadPoolExecuto
 from typing import TYPE_CHECKING, overload
 
 from ._errors import AbcError
-from ._runner import AigT, check_gia_supported, check_supported, join_commands, resolve_binary, run_script
+from ._runner import AigT, NetworkT, check_output_type, check_transfer, join_commands, resolve_binary, run_script
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
     from concurrent.futures import Future
     from typing import Literal
 
+    from ..networks import Aig, Klut, NamedAig, NamedKlut
     from ._runner import Command
 
 __all__ = ["run_many"]
@@ -53,6 +54,7 @@ def run_many(
     networks: Iterable[AigT],
     commands: str | Command | Sequence[str | Command],
     *,
+    output_type: Literal["aig"] = "aig",
     jobs: int | None = ...,
     timeout: float | None = ...,
     use_init_file: bool = ...,
@@ -67,6 +69,7 @@ def run_many(
     networks: Iterable[AigT],
     commands: str | Command | Sequence[str | Command],
     *,
+    output_type: Literal["aig"] = "aig",
     jobs: int | None = ...,
     timeout: float | None = ...,
     use_init_file: bool = ...,
@@ -76,13 +79,14 @@ def run_many(
 ) -> list[AigT | AbcError]: ...
 
 
-# For a caller whose `return_exceptions` is decided at runtime. mypy and pyright
-# expand a `bool` into its two literals and match the overloads above; `ty` does not.
+# For a caller whose `return_exceptions` is decided at runtime. Without it, `ty` picks the
+# `Aig | Klut` overload below and loses the input type.
 @overload
 def run_many(
     networks: Iterable[AigT],
     commands: str | Command | Sequence[str | Command],
     *,
+    output_type: Literal["aig"] = "aig",
     jobs: int | None = ...,
     timeout: float | None = ...,
     use_init_file: bool = ...,
@@ -92,17 +96,138 @@ def run_many(
 ) -> list[AigT] | list[AigT | AbcError]: ...
 
 
+@overload
 def run_many(
-    networks: Iterable[AigT],
+    networks: Iterable[NamedKlut],
     commands: str | Command | Sequence[str | Command],
     *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: Literal[False] = False,
+) -> list[NamedAig]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[NamedKlut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: bool,
+) -> list[NamedAig] | list[NamedAig | AbcError]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[Aig | Klut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: Literal[False] = False,
+) -> list[Aig]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[Aig | Klut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: bool,
+) -> list[Aig] | list[Aig | AbcError]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[NamedAig | NamedKlut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["klut"],
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: Literal[False] = False,
+) -> list[NamedKlut]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[NamedAig | NamedKlut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["klut"],
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: bool,
+) -> list[NamedKlut] | list[NamedKlut | AbcError]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[Aig | Klut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["klut"],
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: Literal[False] = False,
+) -> list[Klut]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[Aig | Klut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["klut"],
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: bool,
+) -> list[Klut] | list[Klut | AbcError]: ...
+
+
+def run_many(
+    networks: Iterable[Aig | Klut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["aig", "klut"] = "aig",
     jobs: int | None = None,
     timeout: float | None = None,
     use_init_file: bool = False,
     gia: bool = False,
     binary: str | os.PathLike[str] | None = None,
     return_exceptions: bool = False,
-) -> list[AigT] | list[AigT | AbcError]:
+) -> list[Aig | Klut] | list[Aig | Klut | AbcError]:
     """Runs one ABC script over many networks, in parallel.
 
     The same script is applied to every network, each in its own ABC process. The
@@ -127,6 +252,8 @@ def run_many(
             The same script runs on every network. The canonical scripts are
             reachable through :func:`~aigverse.abc.expand_script`, and a
             parameterized one through each wrapper's ``cmd()``.
+        output_type: ``'aig'`` (default) or ``'klut'`` for every result. See
+            :func:`~aigverse.abc.run_script` for the transfer requirements.
         jobs: How many ABC processes to keep running at once. ``None`` (default)
             uses the number of CPUs available to this process, capped at the number
             of networks; ``1`` runs inline without a thread pool. On large designs
@@ -137,8 +264,8 @@ def run_many(
             for the batch as a whole, or ``None`` for no limit.
         use_init_file: If ``False`` (default), ABC is invoked with ``-s`` so that
             no ``abc.rc`` is read and results do not depend on the local install.
-        gia: If ``True``, transfer each network through ``&read``/``&write`` so it
-            lands in ABC9's GIA store, as :func:`~aigverse.abc.run_script` does.
+        gia: If ``True``, use ABC9's GIA store, following the AIGER/BLIF transfer
+            rules of :func:`~aigverse.abc.run_script`.
         binary: Overrides the resolved ABC executable for this call only. It is
             resolved once for the whole batch.
         return_exceptions: If ``False`` (default), the first failure aborts the
@@ -146,19 +273,20 @@ def run_many(
             ``True``, each failing network yields its :exc:`AbcError` in place of a
             result, so one bad design does not lose a whole sweep. Only an
             ``AbcError`` is captured: a ``TypeError`` from an unsupported network
-            type, a ``ValueError`` from an invalid script, and anything else that
+            type, a ``ValueError`` from an invalid script or name, and anything else that
             goes wrong are raised either way, because those are faults in the call
             rather than per-item ABC failures.
 
     Returns:
-        The optimized networks, in input order, each of the same type as its input
+        The requested networks, in input order, preserving each input's namedness
         -- with :exc:`AbcError` instances in place of the failures when
         ``return_exceptions`` is set.
 
     Raises:
-        TypeError: If any element of ``networks`` is not an ``Aig``.
-        ValueError: If ``jobs`` is below 1, if no command was given, or if ``gia``
-            is set and a network has a register whose reset value is undefined.
+        TypeError: If an element is neither an ``Aig`` nor a ``Klut``.
+        ValueError: If the selector is invalid, ``jobs`` is below 1, no command was
+            given, or a network cannot be transferred, as for
+            :func:`~aigverse.abc.run_script`.
         AbcNotFoundError: If no ABC executable could be located. Resolution
             happens once before any network is run, so this is raised whatever
             ``return_exceptions`` says.
@@ -188,10 +316,9 @@ def run_many(
     if jobs is not None and jobs < 1:
         msg = f"jobs must be at least 1, got {jobs}"
         raise ValueError(msg)
+    check_output_type(output_type)
     for ntk in items:
-        check_supported(ntk)
-        if gia:
-            check_gia_supported(ntk)
+        check_transfer(ntk, output_type, gia=gia)
     command = join_commands(commands)
 
     # Before resolving the binary, so an empty batch is a no-op on a machine
@@ -201,7 +328,7 @@ def run_many(
 
     executable = resolve_binary(binary)
 
-    def optimize(ntk: AigT) -> AigT:
+    def optimize(ntk: Aig | Klut) -> Aig | Klut:
         """Runs the batch's script on one network.
 
         Args:
@@ -213,6 +340,7 @@ def run_many(
         return run_script(
             ntk,
             command,
+            output_type=output_type,
             timeout=timeout,
             use_init_file=use_init_file,
             gia=gia,
@@ -240,11 +368,11 @@ def run_many(
 
 
 def _run_serially(
-    items: list[AigT],
-    optimize: Callable[[AigT], AigT],
+    items: list[NetworkT],
+    optimize: Callable[[NetworkT], NetworkT],
     *,
     return_exceptions: bool,
-) -> list[AigT] | list[AigT | AbcError]:
+) -> list[NetworkT] | list[NetworkT | AbcError]:
     """Runs a batch inline, without a thread pool.
 
     Keeps ``jobs=1`` a genuine drop-in for a serial loop: no worker frame in the
@@ -265,12 +393,12 @@ def _run_serially(
 
 
 def _attempt(
-    optimize: Callable[[AigT], AigT],
-    ntk: AigT,
+    optimize: Callable[[NetworkT], NetworkT],
+    ntk: NetworkT,
     index: int,
     *,
     return_exceptions: bool,
-) -> AigT | AbcError:
+) -> NetworkT | AbcError:
     """Runs the batch's script on one network, inline.
 
     Args:
@@ -295,7 +423,7 @@ def _attempt(
         return exc
 
 
-def _collect(futures: list[Future[AigT]]) -> list[AigT | AbcError]:
+def _collect(futures: list[Future[NetworkT]]) -> list[NetworkT | AbcError]:
     """Gathers a completed batch, keeping each ABC failure in place.
 
     Args:
@@ -308,7 +436,7 @@ def _collect(futures: list[Future[AigT]]) -> list[AigT | AbcError]:
         BaseException: Whatever a worker raised that was not an ``AbcError``, since
             a disk filling up is not a per-network ABC failure.
     """
-    results: list[AigT | AbcError] = []
+    results: list[NetworkT | AbcError] = []
     for future in futures:
         exc = future.exception()
         if exc is None:
@@ -320,7 +448,7 @@ def _collect(futures: list[Future[AigT]]) -> list[AigT | AbcError]:
     return results
 
 
-def _collect_or_raise(futures: list[Future[AigT]]) -> list[AigT]:
+def _collect_or_raise(futures: list[Future[NetworkT]]) -> list[NetworkT]:
     """Gathers a completed batch, raising the lowest-indexed failure it holds.
 
     Args:
