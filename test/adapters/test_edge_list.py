@@ -68,7 +68,7 @@ def test_aig_edge_list() -> None:
     assert edge_list[2] == AigEdge(6, 7, 8)
 
     with pytest.raises(IndexError):
-        edge_list[3]
+        _ = edge_list[3]
 
     with pytest.raises(IndexError):
         edge_list[3] = AigEdge(7, 8, 9)
