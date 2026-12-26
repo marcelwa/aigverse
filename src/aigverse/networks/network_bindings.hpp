@@ -261,12 +261,18 @@ void bind_copies(Class& cls, Result (*clone)(const Ntk&))
 }
 
 /**
- * @brief Overrides the inherited pickle support, which would restore a view without constructing its own members.
+ * @brief Overrides any inherited pickle support, which would restore a view without constructing its own members.
  */
 template <typename View, typename Base>
 void refuse_pickling(nanobind::class_<View, Base>& cls)
 {
     namespace nb = nanobind;
+
+    // Python itself refuses to pickle a type without pickle support.
+    if (!nb::hasattr(cls, "__setstate__"))
+    {
+        return;
+    }
 
     static constexpr const char* message =
         "network views cannot be pickled; pickle a copy in the base network type instead";

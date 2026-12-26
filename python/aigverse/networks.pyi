@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any, NoReturn, overload
 
 from typing_extensions import override
 
+import aigverse.utils
+
 if TYPE_CHECKING:
     import networkx as nx
     import numpy as np
@@ -930,6 +932,308 @@ class SequentialAig(Aig):
 
     def registers(self) -> list[tuple[AigSignal, int]]:
         """Returns all register pairs as ``(ri_signal, ro_node)`` tuples."""
+
+class Klut:
+    """A combinational network of arbitrary truth-table gates.
+
+    Signals and nodes are integer handles. Constants 0 and 1 are distinct nodes;
+    inversion uses create_not(), not complemented edges. A LUT has at most 32 fanins.
+    """
+
+    @overload
+    def __init__(self) -> None:
+        """Creates an empty k-LUT network."""
+
+    @overload
+    def __init__(self, ntk: Klut) -> None:
+        """Creates an independent structural copy, discarding augmented view metadata."""
+
+    def create_node(self, children: Sequence[int], function: aigverse.utils.TruthTable) -> int:
+        """Creates a LUT with the given ordered fanins and truth table.
+
+        Args:
+            children: Existing signals, at most 32. The first fanin is truth-table variable 0.
+            function: A truth table with one variable per fanin; zero fanins create a constant.
+
+        Returns:
+            The signal of the structurally hashed LUT.
+
+        Raises:
+            ValueError: If the fanin count exceeds 32 or differs from the truth-table dimension.
+            IndexError: If a fanin in the unsigned 64-bit range does not exist.
+            TypeError: If a fanin cannot be converted to an unsigned 64-bit integer.
+        """
+
+    def node_function(self, n: int) -> aigverse.utils.TruthTable:
+        """Returns an independent copy of the node's local truth table."""
+
+    def create_lt(self, a: int, b: int) -> int:
+        """Creates a LUT computing a < b."""
+
+    def create_le(self, a: int, b: int) -> int:
+        """Creates a LUT computing a <= b."""
+
+    def clone(self) -> Klut:
+        """Creates an independent copy."""
+
+    def __copy__(self) -> Klut:
+        """Returns an independent copy."""
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Klut:
+        """Returns an independent copy."""
+
+    @property
+    def size(self) -> int:
+        """Number of nodes in the network, including constants."""
+
+    @property
+    def num_gates(self) -> int:
+        """Number of logic gates in the network."""
+
+    @property
+    def num_pis(self) -> int:
+        """Number of primary inputs."""
+
+    @property
+    def num_pos(self) -> int:
+        """Number of primary outputs."""
+
+    def get_node(self, s: int) -> int:
+        """Returns the node referenced by a signal."""
+
+    def make_signal(self, n: int) -> int:
+        """Creates a signal from a node."""
+
+    def is_complemented(self, s: int) -> bool:
+        """Returns whether a signal is complemented."""
+
+    def node_to_index(self, n: int) -> int:
+        """Returns the integer index of a node."""
+
+    def index_to_node(self, index: int) -> int:
+        """Returns the node for an index."""
+
+    def pi_at(self, index: int) -> int:
+        """Returns the primary input node at ``index``."""
+
+    def po_index(self, s: int) -> int:
+        """Returns the first primary-output position driven by a signal."""
+
+    def po_at(self, index: int) -> int:
+        """Returns the primary output signal at ``index``."""
+
+    def get_constant(self, value: bool) -> int:
+        """Returns the constant signal for a Boolean value."""
+
+    def create_pi(self) -> int:
+        """Creates and returns a new primary input signal."""
+
+    def create_po(self, f: int) -> int:
+        """Creates a primary output from signal ``f``."""
+
+    @property
+    def is_combinational(self) -> bool:
+        """Whether the network is combinational."""
+
+    def create_buf(self, a: int) -> int:
+        """Creates a buffer."""
+
+    def create_not(self, a: int) -> int:
+        """Creates an inversion."""
+
+    def create_and(self, a: int, b: int) -> int:
+        """Creates an AND."""
+
+    def create_nand(self, a: int, b: int) -> int:
+        """Creates a NAND."""
+
+    def create_or(self, a: int, b: int) -> int:
+        """Creates an OR."""
+
+    def create_xor(self, a: int, b: int) -> int:
+        """Creates an XOR."""
+
+    def create_maj(self, a: int, b: int, c: int) -> int:
+        """Creates a majority."""
+
+    def create_ite(self, cond: int, f_then: int, f_else: int) -> int:
+        """Creates an if-then-else."""
+
+    def create_xor3(self, a: int, b: int, c: int) -> int:
+        """Creates a 3-input XOR."""
+
+    def create_nary_and(self, fs: Sequence[int]) -> int:
+        """Creates an n-ary AND."""
+
+    def create_nary_or(self, fs: Sequence[int]) -> int:
+        """Creates an n-ary OR."""
+
+    def create_nary_xor(self, fs: Sequence[int]) -> int:
+        """Creates an n-ary XOR."""
+
+    def nodes(self) -> list[int]:
+        """Returns a list of all nodes in order of creation."""
+
+    def gates(self) -> list[int]:
+        """Returns a list of all non-constant and non-PI nodes in order of creation."""
+
+    def pis(self) -> list[int]:
+        """Returns a list of all primary input nodes in order of creation."""
+
+    def pos(self) -> list[int]:
+        """Returns a list of all primary output signals in order of creation."""
+
+    def fanins(self, n: int) -> list[int]:
+        """Returns fanin signals of node ``n``."""
+
+    def fanin_size(self, n: int) -> int:
+        """Returns the number of fanins of node ``n``."""
+
+    def fanout_size(self, n: int) -> int:
+        """Returns the number of fanouts of node ``n``."""
+
+    def is_constant(self, n: int) -> bool:
+        """Returns whether ``n`` is a constant node."""
+
+    def is_pi(self, n: int) -> bool:
+        """Returns whether ``n`` is a primary input."""
+
+    def __len__(self) -> int:
+        """Returns the number of nodes."""
+
+    def __iter__(self) -> Iterator[int]:
+        """Returns an iterator over all nodes."""
+
+    def __contains__(self, value: object) -> bool:
+        """Returns whether a node index is contained in the network."""
+
+    def __bool__(self) -> bool:
+        """Returns ``True`` for non-trivial networks."""
+
+class NamedKlut(Klut):
+    """Extends a network with input/output and node names."""
+
+    @overload
+    def __init__(self) -> None:
+        """Creates an empty named view."""
+
+    @overload
+    def __init__(self, ntk: NamedKlut) -> None:
+        """Copies names while sharing network storage. Use clone() for independence."""
+
+    @overload
+    def __init__(self, ntk: Klut) -> None:
+        """Creates a named view sharing the network's storage. Use clone() for independence."""
+
+    @override
+    def create_pi(self, name: str = "") -> int:
+        """Creates a primary input with an optional name."""
+
+    @override
+    def create_po(self, f: int, name: str = "") -> int:
+        """Creates a primary output with an optional name."""
+
+    def set_network_name(self, name: str) -> None:
+        """Sets the network name."""
+
+    def get_network_name(self) -> str:
+        """Returns the network name."""
+
+    def has_name(self, s: int) -> bool:
+        """Returns whether signal ``s`` has a name."""
+
+    def set_name(self, s: int, name: str) -> None:
+        """Assigns a name to signal ``s``."""
+
+    def get_name(self, s: int) -> str:
+        """Returns the name of signal ``s``."""
+
+    def has_output_name(self, index: int) -> bool:
+        """Returns whether output ``index`` has a name."""
+
+    def set_output_name(self, index: int, name: str) -> None:
+        """Sets the name of output ``index``."""
+
+    def get_output_name(self, index: int) -> str:
+        """Returns the name of output ``index``."""
+
+    @override
+    def clone(self) -> NamedKlut:
+        """Creates an independent copy."""
+
+    @override
+    def __copy__(self) -> NamedKlut:
+        """Returns an independent copy."""
+
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> NamedKlut:
+        """Returns an independent copy."""
+
+class DepthKlut(Klut):
+    """Extends a network with depth information."""
+
+    @overload
+    def __init__(self) -> None:
+        """Creates an empty depth view."""
+
+    @overload
+    def __init__(self, ntk: Klut) -> None:
+        """Creates a depth view sharing the network's storage. Use clone() for independence."""
+
+    @property
+    def num_levels(self) -> int:
+        """Current network depth in levels."""
+
+    def level(self, n: int) -> int:
+        """Returns the level of node ``n``."""
+
+    def is_on_critical_path(self, n: int) -> bool:
+        """Returns whether node ``n`` was on a critical path at the last ``update_levels()``."""
+
+    def update_levels(self) -> None:
+        """Recomputes level information."""
+
+    @override
+    def create_po(self, f: int) -> int:
+        """Creates an output and updates depth information."""
+
+    @override
+    def clone(self) -> DepthKlut:
+        """Creates an independent copy."""
+
+    @override
+    def __copy__(self) -> DepthKlut:
+        """Returns an independent copy."""
+
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> DepthKlut:
+        """Returns an independent copy."""
+
+class FanoutKlut(Klut):
+    """Extends a network with fanout information."""
+
+    @overload
+    def __init__(self) -> None:
+        """Creates an empty fanout view."""
+
+    @overload
+    def __init__(self, ntk: Klut) -> None:
+        """Creates a fanout view sharing the network's storage. Use clone() for independence."""
+
+    def fanouts(self, n: int) -> list[int]:
+        """Returns the gate fanouts of node ``n``; primary outputs are excluded."""
+
+    @override
+    def clone(self) -> FanoutKlut:
+        """Creates an independent copy."""
+
+    @override
+    def __copy__(self) -> FanoutKlut:
+        """Returns an independent copy."""
+
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> FanoutKlut:
+        """Returns an independent copy."""
 
 class AigEdge:
     """Represents a directed edge in a logic network graph. A weight attribute may encode inversion."""

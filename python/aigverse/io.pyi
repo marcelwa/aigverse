@@ -125,3 +125,34 @@ def write_dot(ntk: aigverse.networks.Aig, filename: str | bytes | os.PathLike[st
             ntk: The network to serialize.
             filename: Destination path for the DOT file.
     """
+
+def read_blif_into_klut(filename: str | bytes | os.PathLike[str | bytes]) -> aigverse.networks.NamedKlut:
+    """Reads the first flat combinational model of a BLIF file into a NamedKlut.
+
+    Nonempty covers expand to dense truth tables whose memory grows exponentially with fanin count.
+
+    Args:
+        filename: Source path. Only .model, .inputs, .outputs, .names, and .end are supported.
+
+    Returns:
+        The parsed network with primary-input and primary-output names and order preserved.
+
+    Raises:
+        RuntimeError: If the file is malformed, has missing drivers, or uses unsupported directives such as hierarchy.
+        ValueError: If the model has latches or a cover with more than 32 inputs.
+    """
+
+def write_blif(ntk: aigverse.networks.Klut, filename: str | bytes | os.PathLike[str | bytes]) -> None:
+    """Writes a combinational k-LUT network as BLIF.
+
+    Cover generation and output size can grow exponentially with LUT fanin count.
+
+    Args:
+        ntk: Network to serialize. NamedKlut preserves PI/PO names and order; internal names are regenerated, and the
+            model is always named ``top``.
+        filename: Destination path.
+
+    Raises:
+        ValueError: If interface names are invalid or assign one name to different drivers.
+        RuntimeError: If the destination cannot be opened or written.
+    """
