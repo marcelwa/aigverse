@@ -4,6 +4,7 @@ import pytest
 
 from aigverse.algorithms import equivalence_checking
 from aigverse.networks import Aig, Klut
+from aigverse.utils import TruthTable
 
 
 def test_empty_aigs() -> None:
@@ -67,3 +68,16 @@ def test_aig_and_klut_pairs(
 def test_klut_pairs_reject_mismatched_interfaces(simple_and_aig: Aig) -> None:
     with pytest.raises(RuntimeError, match="PIs or POs"):
         equivalence_checking(simple_and_aig, Klut())
+
+
+def test_lut_too_wide_for_cnf_is_rejected_on_either_side() -> None:
+    # The 32-variable truth table makes this test peak at about 2 GB, so both sides share one network.
+    wide, narrow = Klut(), Klut()
+    function = TruthTable(32)
+    function.set_bit(0)
+    wide.create_po(wide.create_node([wide.create_pi() for _ in range(32)], function))
+    narrow.create_po(narrow.get_constant(False))
+
+    for spec, impl in ((wide, narrow), (narrow, wide)):
+        with pytest.raises(ValueError, match="fewer than 32 fanins"):
+            equivalence_checking(spec, impl)
