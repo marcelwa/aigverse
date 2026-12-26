@@ -8,7 +8,7 @@ from concurrent.futures import ALL_COMPLETED, FIRST_EXCEPTION, ThreadPoolExecuto
 from typing import TYPE_CHECKING, overload
 
 from ._errors import AbcError
-from ._runner import AigT, NetworkT, check_transfer, join_commands, resolve_binary, run_script
+from ._runner import AigT, NetworkT, check_output_type, check_transfer, join_commands, resolve_binary, run_script
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
@@ -256,6 +256,7 @@ def run_many(
     if jobs is not None and jobs < 1:
         msg = f"jobs must be at least 1, got {jobs}"
         raise ValueError(msg)
+    check_output_type(output_type)
     for ntk in items:
         check_transfer(ntk, output_type, gia=gia)
     command = join_commands(commands)

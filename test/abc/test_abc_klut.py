@@ -181,6 +181,8 @@ def test_output_selector_is_checked_before_discovery(
     """An invalid selector fails before ABC is looked up."""
     with pytest.raises(ValueError, match="output_type"):
         namespace.run_script(and_aig, "balance", output_type=output_type, binary=tmp_path / "missing")
+    with pytest.raises(ValueError, match="output_type"):
+        namespace.run_many([], "balance", output_type=output_type)
 
 
 @pytest.mark.parametrize(("network", "output_type"), [(NamedAig, "klut"), (NamedKlut, "klut"), (NamedKlut, "aig")])

@@ -284,6 +284,20 @@ def _gia_read_drops_names(ntk: Aig) -> bool:
     return any(inputs + outputs) and not (inputs and outputs and all(inputs + outputs))
 
 
+def check_output_type(output_type: Literal["aig", "klut"]) -> None:
+    """Validates the requested output representation.
+
+    Args:
+        output_type: The requested output representation.
+
+    Raises:
+        ValueError: If the selector is neither ``'aig'`` nor ``'klut'``.
+    """
+    if output_type not in {"aig", "klut"}:
+        msg = "output_type must be 'aig' or 'klut'"
+        raise ValueError(msg)
+
+
 def check_transfer(ntk: Aig | Klut, output_type: Literal["aig", "klut"], *, gia: bool) -> None:
     """Validates a network and its requested transfer representation.
 
@@ -298,9 +312,7 @@ def check_transfer(ntk: Aig | Klut, output_type: Literal["aig", "klut"], *, gia:
             sequential network, an interface name does not survive BLIF, or the
             GIA store cannot represent a register's reset.
     """
-    if output_type not in {"aig", "klut"}:
-        msg = "output_type must be 'aig' or 'klut'"
-        raise ValueError(msg)
+    check_output_type(output_type)
     if not isinstance(ntk, (Aig, Klut)):
         msg = f"expected an Aig or Klut, got {type(ntk).__name__}"
         raise TypeError(msg)
