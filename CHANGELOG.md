@@ -10,6 +10,10 @@ releases may include breaking changes.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+See the [upgrade guide](UPGRADING.md#020) for migration instructions.
+
 ### Added
 
 - ✨ Add ABC `if`/`&if` LUT mapping and AIG/k-LUT transfer through raw scripts and batches
@@ -323,7 +327,8 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- Version links -->
 
-[unreleased]: https://github.com/marcelwa/aigverse/compare/v0.1.8...HEAD
+[unreleased]: https://github.com/marcelwa/aigverse/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/marcelwa/aigverse/releases/tag/v0.2.0
 [0.1.8]: https://github.com/marcelwa/aigverse/releases/tag/v0.1.8
 [0.1.7]: https://github.com/marcelwa/aigverse/releases/tag/v0.1.7
 [0.1.6]: https://github.com/marcelwa/aigverse/releases/tag/v0.1.6
