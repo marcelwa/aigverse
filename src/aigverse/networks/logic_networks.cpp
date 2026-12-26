@@ -141,6 +141,7 @@ void bind_network(nanobind::module_& m, const std::string& network_name)  // NOL
             "__eq__",
             [](const Signal& self, const nb::object& other) -> bool
             {
+                // Python expects a foreign type to compare unequal, not to raise a TypeError.
                 if (!nb::isinstance<Signal>(other))
                 {
                     return false;
@@ -193,6 +194,7 @@ void bind_network(nanobind::module_& m, const std::string& network_name)  // NOL
         A phase-adjusted signal.)pb");
 
     nb::class_<Ntk> network(m, network_name.c_str(), network_class_doc.c_str());
+    // The native copy constructor shares storage, so the copying initializer has to clone.
     network.def(nb::init<>(), network_init_doc.c_str())
         .def(
             "__init__", [](Ntk* self, const Ntk& ntk) { new (self) Ntk(ntk.clone()); }, nb::arg("ntk"),
@@ -370,6 +372,8 @@ Preserves only combinational structure.)pb");
 
     using NtkCut = mockturtle::cut_view<Ntk>;
 
+    // cut_view collects its nodes through the visited flags of the underlying network, which
+    // earlier traversals may have left set.
     const auto clear_visited = [](const Ntk& ntk)
     { ntk.foreach_node([&ntk](const auto& n) { ntk.set_visited(n, 0); }); };
 
@@ -511,6 +515,8 @@ Raises:
                 std::make_shared<typename SequentialNtk::sequential_information>(*ntk._sequential_storage);
             return result;
         });
+    // sequential<Ntk> hides these members of Ntk instead of overriding them. Without the bindings
+    // below, Python would inherit the combinational versions, which ignore registers.
     sequential.def(nb::init<>(), R"pb(Creates an empty sequential network.)pb")
         .def("create_pi", &SequentialNtk::create_pi, R"pb(Creates a primary input.)pb")
         .def("create_po", checked(&SequentialNtk::create_po), nb::arg("f"), R"pb(Creates a primary output.)pb")

@@ -20,7 +20,7 @@ jobs:
     name: 📦 Packaging
     permissions:
       contents: read # required to check out the repository
-    uses: ./.github/workflows/packaging-sdist.yml
+    uses: $/.github/workflows/packaging-sdist.yml
 
   packaging-wheels:
     name: 🛞 Packaging
@@ -37,7 +37,7 @@ jobs:
             windows-2025,
             windows-11-arm,
           ]
-    uses: ./.github/workflows/packaging-wheels.yml
+    uses: $/.github/workflows/packaging-wheels.yml
     with:
       runs-on: ${{ matrix.runs-on }}
 
