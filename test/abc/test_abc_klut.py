@@ -174,7 +174,7 @@ def test_transfer_commands_without_abc(
 
 
 @pytest.mark.parametrize("namespace", [abc, abc.gia], ids=["classic", "gia"])
-@pytest.mark.parametrize("output_type", ["lut", None])
+@pytest.mark.parametrize("output_type", ["lut", None, []])
 def test_output_selector_is_checked_before_discovery(
     namespace: ModuleType, output_type: object, and_aig: Aig, tmp_path: Path
 ) -> None:

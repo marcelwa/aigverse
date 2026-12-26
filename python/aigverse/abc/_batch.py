@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from concurrent.futures import Future
     from typing import Literal
 
-    from ..networks import Aig, Klut
+    from ..networks import Aig, Klut, NamedAig, NamedKlut
     from ._runner import Command
 
 __all__ = ["run_many"]
@@ -98,6 +98,36 @@ def run_many(
 
 @overload
 def run_many(
+    networks: Iterable[NamedKlut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: Literal[False] = False,
+) -> list[NamedAig]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[NamedKlut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["aig"] = "aig",
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: bool,
+) -> list[NamedAig] | list[NamedAig | AbcError]: ...
+
+
+@overload
+def run_many(
     networks: Iterable[Aig | Klut],
     commands: str | Command | Sequence[str | Command],
     *,
@@ -124,6 +154,36 @@ def run_many(
     binary: str | os.PathLike[str] | None = ...,
     return_exceptions: bool,
 ) -> list[Aig] | list[Aig | AbcError]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[NamedAig | NamedKlut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["klut"],
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: Literal[False] = False,
+) -> list[NamedKlut]: ...
+
+
+@overload
+def run_many(
+    networks: Iterable[NamedAig | NamedKlut],
+    commands: str | Command | Sequence[str | Command],
+    *,
+    output_type: Literal["klut"],
+    jobs: int | None = ...,
+    timeout: float | None = ...,
+    use_init_file: bool = ...,
+    gia: bool = ...,
+    binary: str | os.PathLike[str] | None = ...,
+    return_exceptions: bool,
+) -> list[NamedKlut] | list[NamedKlut | AbcError]: ...
 
 
 @overload

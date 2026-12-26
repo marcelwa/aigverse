@@ -293,7 +293,7 @@ def check_output_type(output_type: Literal["aig", "klut"]) -> None:
     Raises:
         ValueError: If the selector is neither ``'aig'`` nor ``'klut'``.
     """
-    if output_type not in {"aig", "klut"}:
+    if not isinstance(output_type, str) or output_type not in {"aig", "klut"}:
         msg = "output_type must be 'aig' or 'klut'"
         raise ValueError(msg)
 
