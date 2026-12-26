@@ -1,9 +1,16 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+import pytest
+
 from aigverse.algorithms import aig_resubstitution, simulate, simulate_nodes
 from aigverse.generators import random_aig
-from aigverse.networks import Aig, DepthAig
+from aigverse.networks import Aig, DepthAig, DepthKlut, Klut
 from aigverse.utils import TruthTable
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def test_empty_aig() -> None:
@@ -164,3 +171,24 @@ def test_simulate_gates_that_precede_their_fanins() -> None:
     assert [
         ~n_map[aig.get_node(po)] if aig.is_complemented(po) else n_map[aig.get_node(po)] for po in aig.pos()
     ] == expected
+
+
+def test_klut_preserves_fanin_order(asymmetric_klut: Klut) -> None:
+    assert simulate(asymmetric_klut)[0].to_binary() == "0010"
+
+    n_map = simulate_nodes(DepthKlut(asymmetric_klut))
+
+    assert n_map[asymmetric_klut.po_at(0)].to_binary() == "0010"
+    assert n_map[0].is_const0()
+    assert n_map[1].is_const1()
+
+
+@pytest.mark.parametrize("network", [Aig, Klut])
+@pytest.mark.parametrize("simulator", [simulate, simulate_nodes])
+def test_rejects_32_inputs(network: type[Aig | Klut], simulator: Callable[[Aig | Klut], object]) -> None:
+    ntk = network()
+    for _ in range(32):
+        ntk.create_pi()
+
+    with pytest.raises(ValueError, match="32"):
+        simulator(ntk)

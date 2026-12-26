@@ -13,6 +13,9 @@ Each gate stores a Boolean truth table over its ordered fanins. Signals and node
 the two constant nodes are `0` and `1`. Use `create_not(signal)` for inversion: Python's `~signal` complements the
 integer handle and is not a network operation.
 
+For AIG mapping, truth-table simulation, SAT equivalence checking, cleanup, and conversion back to AIGs,
+see [LUT Mapping and Conversion](algorithms.md#lut-mapping-and-conversion).
+
 ## Constructing and inspecting LUTs
 
 ```{code-cell} ipython3

@@ -43,6 +43,7 @@ template void cleanup<aigverse::aig>(nanobind::module_& m);
 void bind_cleanup_dangling(nanobind::module_& m)  // NOLINT(misc-use-internal-linkage)
 {
     detail::cleanup<aigverse::aig>(m);
+    detail::cleanup<aigverse::klut>(m);
 }
 
 }  // namespace aigverse

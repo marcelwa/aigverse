@@ -1,14 +1,42 @@
 """Provides synthesis and optimization algorithms for logic network types."""
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import Literal, overload
 
 import aigverse.networks
 import aigverse.utils
 
+@overload
 def equivalence_checking(
     spec: aigverse.networks.Aig,
     impl: aigverse.networks.Aig,
+    *,
+    conflict_limit: int = 0,
+    functional_reduction: bool = True,
+    verbose: bool = False,
+) -> bool | None: ...
+@overload
+def equivalence_checking(
+    spec: aigverse.networks.Aig,
+    impl: aigverse.networks.Klut,
+    *,
+    conflict_limit: int = 0,
+    functional_reduction: bool = True,
+    verbose: bool = False,
+) -> bool | None: ...
+@overload
+def equivalence_checking(
+    spec: aigverse.networks.Klut,
+    impl: aigverse.networks.Aig,
+    *,
+    conflict_limit: int = 0,
+    functional_reduction: bool = True,
+    verbose: bool = False,
+) -> bool | None: ...
+@overload
+def equivalence_checking(
+    spec: aigverse.networks.Klut,
+    impl: aigverse.networks.Klut,
     *,
     conflict_limit: int = 0,
     functional_reduction: bool = True,
@@ -20,7 +48,8 @@ def equivalence_checking(
         spec: The specification network.
         impl: The implementation network.
         conflict_limit: SAT conflict limit. A value of ``0`` means no limit.
-        functional_reduction: Whether to perform functional reduction of the miter before checking.
+        functional_reduction: Whether to perform functional reduction of the miter before checking. Ignored if either
+            input is a Klut.
         verbose: Whether to print verbose progress output.
 
     Returns:
@@ -28,12 +57,18 @@ def equivalence_checking(
         procedure did not finish before the configured limit.
 
     Raises:
+        ValueError: If any LUT has 32 or more fanins.
         RuntimeError: If miter construction fails due to incompatible interfaces (PI/PO count mismatch).
     """
 
+@overload
 def cleanup_dangling(
     ntk: aigverse.networks.Aig, *, remove_dangling_pis: bool = False, remove_redundant_pos: bool = False
-) -> aigverse.networks.Aig:
+) -> aigverse.networks.Aig: ...
+@overload
+def cleanup_dangling(
+    ntk: aigverse.networks.Klut, *, remove_dangling_pis: bool = False, remove_redundant_pos: bool = False
+) -> aigverse.networks.Klut:
     """Removes dangling logic (dead nodes) from a network.
 
     Args:
@@ -178,7 +213,10 @@ def balancing(
         ValueError: If ``rebalance_function`` is not one of the supported values.
     """
 
-def simulate(ntk: aigverse.networks.Aig) -> list[aigverse.utils.TruthTable]:
+@overload
+def simulate(ntk: aigverse.networks.Aig) -> list[aigverse.utils.TruthTable]: ...
+@overload
+def simulate(ntk: aigverse.networks.Klut) -> list[aigverse.utils.TruthTable]:
     """Simulates all primary outputs of a network as truth tables.
 
     Args:
@@ -188,10 +226,14 @@ def simulate(ntk: aigverse.networks.Aig) -> list[aigverse.utils.TruthTable]:
         A list containing one truth table per primary output.
 
     Raises:
+        ValueError: If there are 32 or more primary inputs.
         MemoryError: If the truth tables cannot be allocated due to memory limits.
     """
 
-def simulate_nodes(ntk: aigverse.networks.Aig) -> dict[int, aigverse.utils.TruthTable]:
+@overload
+def simulate_nodes(ntk: aigverse.networks.Aig) -> dict[int, aigverse.utils.TruthTable]: ...
+@overload
+def simulate_nodes(ntk: aigverse.networks.Klut) -> dict[int, aigverse.utils.TruthTable]:
     """Simulates all nodes of a network as truth tables.
 
     Args:
@@ -201,6 +243,7 @@ def simulate_nodes(ntk: aigverse.networks.Aig) -> dict[int, aigverse.utils.Truth
         A dictionary that maps node identifiers to truth tables.
 
     Raises:
+        ValueError: If there are 32 or more primary inputs.
         MemoryError: If the truth tables cannot be allocated due to memory limits.
     """
 
@@ -269,4 +312,116 @@ def simulate_sequential(
 
     Raises:
         ValueError: If an assignment in ``stimulus`` does not have one value per primary input.
+    """
+
+@overload
+def lut_mapping(
+    ntk: aigverse.networks.NamedAig,
+    *,
+    algorithm: Literal["heuristic", "classic", "sat", "sat_windowed"] = "heuristic",
+    cut_size: int = 6,
+    cut_limit: int = 8,
+    area_flow_rounds: int = 1,
+    ela_rounds: int | None = None,
+    verbose: bool = False,
+    area_oriented_mapping: bool = False,
+    required_delay: int = 0,
+    area_share_rounds: int = 2,
+    recompute_cuts: bool = True,
+    compute_truth: bool = False,
+    conflict_limit: int = 10000,
+    window_size: int = 32,
+) -> aigverse.networks.NamedKlut:
+    """Maps a combinational AIG to a fresh k-LUT network, preserving its interface.
+
+    Args:
+        ntk: The AIG to map. NamedAig produces NamedKlut with PI/PO names and order preserved.
+        algorithm: ``"heuristic"`` (default), ``"classic"``, ``"sat"``, or ``"sat_windowed"``.
+            SAT modes improve a classic seed on the original AIG before collapsing it.
+        cut_size: Maximum LUT fanin count, from 2 to 16.
+        cut_limit: Retained nontrivial cuts per node, from 1 to 31 for heuristic or 1 to 24 otherwise.
+        area_flow_rounds: Additional area-flow passes after initialization, at most 65535.
+        ela_rounds: Exact local area passes, at most 65535. Defaults to 2 for heuristic, 1 otherwise.
+        verbose: Whether to print native progress information.
+        area_oriented_mapping: Heuristic only; optimize area instead of depth.
+        required_delay: Heuristic only; target depth up to which delay is traded for area, or 0 for the
+            minimum depth. Requires delay-oriented mapping. The engine does not count one-input LUTs, so the
+            result can be deeper, and it prints a warning if the target is unreachable.
+        area_share_rounds: Heuristic only; backward area-sharing passes. Ignored otherwise.
+        recompute_cuts: Heuristic only; recompute cuts at each pass.
+        compute_truth: Heuristic only; use cut truth tables to drop inputs a cut does not depend on.
+            Every returned LUT has its truth table regardless of this setting.
+        conflict_limit: SAT modes only; conflicts per solve, less than 2**31, or 0 for no limit. Ignored otherwise.
+        window_size: ``"sat_windowed"`` only; maximum number of AIG gates per window. Ignored otherwise.
+            Cells whose cone exceeds it keep their classic mapping.
+
+    Returns:
+        An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
+
+    Raises:
+        TypeError: If a control has the wrong type or a pass count exceeds 65535.
+        ValueError: If the input has registers, another control is out of range, or controls are incompatible.
+    """
+
+@overload
+def lut_mapping(
+    ntk: aigverse.networks.Aig,
+    *,
+    algorithm: Literal["heuristic", "classic", "sat", "sat_windowed"] = "heuristic",
+    cut_size: int = 6,
+    cut_limit: int = 8,
+    area_flow_rounds: int = 1,
+    ela_rounds: int | None = None,
+    verbose: bool = False,
+    area_oriented_mapping: bool = False,
+    required_delay: int = 0,
+    area_share_rounds: int = 2,
+    recompute_cuts: bool = True,
+    compute_truth: bool = False,
+    conflict_limit: int = 10000,
+    window_size: int = 32,
+) -> aigverse.networks.Klut:
+    """Maps a combinational AIG to a fresh k-LUT network, preserving its interface.
+
+    Args:
+        ntk: The AIG to map. NamedAig produces NamedKlut with PI/PO names and order preserved.
+        algorithm: ``"heuristic"`` (default), ``"classic"``, ``"sat"``, or ``"sat_windowed"``.
+            SAT modes improve a classic seed on the original AIG before collapsing it.
+        cut_size: Maximum LUT fanin count, from 2 to 16.
+        cut_limit: Retained nontrivial cuts per node, from 1 to 31 for heuristic or 1 to 24 otherwise.
+        area_flow_rounds: Additional area-flow passes after initialization, at most 65535.
+        ela_rounds: Exact local area passes, at most 65535. Defaults to 2 for heuristic, 1 otherwise.
+        verbose: Whether to print native progress information.
+        area_oriented_mapping: Heuristic only; optimize area instead of depth.
+        required_delay: Heuristic only; target depth up to which delay is traded for area, or 0 for the
+            minimum depth. Requires delay-oriented mapping. The engine does not count one-input LUTs, so the
+            result can be deeper, and it prints a warning if the target is unreachable.
+        area_share_rounds: Heuristic only; backward area-sharing passes. Ignored otherwise.
+        recompute_cuts: Heuristic only; recompute cuts at each pass.
+        compute_truth: Heuristic only; use cut truth tables to drop inputs a cut does not depend on.
+            Every returned LUT has its truth table regardless of this setting.
+        conflict_limit: SAT modes only; conflicts per solve, less than 2**31, or 0 for no limit. Ignored otherwise.
+        window_size: ``"sat_windowed"`` only; maximum number of AIG gates per window. Ignored otherwise.
+            Cells whose cone exceeds it keep their classic mapping.
+
+    Returns:
+        An independent Klut, or NamedKlut for NamedAig. The input is unchanged.
+
+    Raises:
+        TypeError: If a control has the wrong type or a pass count exceeds 65535.
+        ValueError: If the input has registers, another control is out of range, or controls are incompatible.
+    """
+
+@overload
+def convert_klut_to_aig(ntk: aigverse.networks.NamedKlut) -> aigverse.networks.NamedAig: ...
+@overload
+def convert_klut_to_aig(ntk: aigverse.networks.Klut) -> aigverse.networks.Aig:
+    """Resynthesizes a k-LUT network into an independent AIG.
+
+    Args:
+        ntk: The input k-LUT network, which is left unchanged.
+
+    Returns:
+        An Aig, or NamedAig for NamedKlut, preserving primary input/output order and names. Names of
+        internal gates are dropped.
     """

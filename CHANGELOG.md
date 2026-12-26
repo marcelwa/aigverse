@@ -12,6 +12,8 @@ releases may include breaking changes.
 
 ### Added
 
+- ✨ Add heuristic, classic, and SAT LUT mapping, k-LUT simulation, cleanup, and AIG conversion, and equivalence
+  checking between AIGs and k-LUT networks ([#590]) ([**@marcelwa**])
 - ✨ Add combinational k-LUT networks with named, depth, and fanout views and BLIF import/export
   ([#589]) ([**@marcelwa**])
 
@@ -21,6 +23,8 @@ releases may include breaking changes.
 
 ### Fixed
 
+- 🐛 Reject truth-table simulation of networks with 32 or more primary inputs with a `ValueError` ([#590])
+  ([**@marcelwa**])
 - 🐛 Raise an error instead of crashing or returning a wrong index when `AigCut` or an index or register lookup receives
   a node or signal that does not fit, no longer count register inputs in `po_index()` of a `SequentialAig`, and refuse
   to pickle named, depth, and fanout views ([#662]) ([**@marcelwa**])
@@ -340,6 +344,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 [#609]: https://github.com/marcelwa/aigverse/pull/609
 [#601]: https://github.com/marcelwa/aigverse/pull/601
 [#597]: https://github.com/marcelwa/aigverse/pull/597
+[#590]: https://github.com/marcelwa/aigverse/pull/590
 [#589]: https://github.com/marcelwa/aigverse/pull/589
 [#588]: https://github.com/marcelwa/aigverse/pull/588
 [#584]: https://github.com/marcelwa/aigverse/pull/584
