@@ -28,7 +28,7 @@ env:
   # tests run against. Tracking a moving `main` would make a red run ambiguous
   # between our change and an upstream one, so this is bumped deliberately.
   # Kept up to date by the `berkeley-abc/abc` custom manager in renovate.json5.
-  ABC_REV: 7941b266032607e8ba529f9b5ad6f2258ceed7a4
+  ABC_REV: 9b9a4c633c77c8eeeda7658fdeedcd8295b7b728
 
 jobs:
   abc-tests:

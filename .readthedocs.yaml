@@ -36,7 +36,7 @@ build:
       #
       # The small examples need no optimization. Compiling ABC with debug info
       # or optimizations can exhaust the 15-minute budget before Sphinx finishes.
-      - ABC_REV=7941b266032607e8ba529f9b5ad6f2258ceed7a4
+      - ABC_REV=9b9a4c633c77c8eeeda7658fdeedcd8295b7b728
         && git clone --filter=blob:none https://github.com/berkeley-abc/abc.git "$HOME/abc"
         && git -C "$HOME/abc" checkout --detach "$ABC_REV"
         && make -C "$HOME/abc" -j"$(nproc)" ABC_USE_NO_READLINE=1 OPTFLAGS=-O0
