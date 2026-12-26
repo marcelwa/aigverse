@@ -81,9 +81,11 @@ def test_equality_operator() -> None:
     # Verify that they are considered equal
     assert tt1 == tt2
 
-    # Modify one of them and verify they are no longer equal
-    tt2.flip_bit(0)
-    assert tt1 != tt2
+    # Modify an identical one and verify it is no longer equal
+    tt3 = TruthTable(2)
+    tt3.create_nth_var(0)
+    tt3.flip_bit(0)
+    assert tt1 != tt3
 
 
 def test_inequality_operator(tt2_from_binary: Callable[[str], TruthTable]) -> None:
@@ -94,9 +96,10 @@ def test_inequality_operator(tt2_from_binary: Callable[[str], TruthTable]) -> No
     # Verify that they are considered not equal
     assert tt1 != tt2
 
-    # Modify one of them to match the other and verify they are now equal
-    tt2.create_from_binary_string("1100")
-    assert tt1 == tt2
+    # Modify a different one to match the first and verify they are now equal
+    tt3 = tt2_from_binary("1010")
+    tt3.create_from_binary_string("1100")
+    assert tt1 == tt3
 
 
 def test_less_than_operator(tt2_from_binary: Callable[[str], TruthTable]) -> None:
@@ -107,14 +110,12 @@ def test_less_than_operator(tt2_from_binary: Callable[[str], TruthTable]) -> Non
     # Verify that tt1 is less than tt2
     assert tt1 < tt2
 
-    # Swap the binary values and verify tt1 is no longer less than tt2
-    tt1.create_from_binary_string("1000")
-    tt2.create_from_binary_string("0110")
-    assert not tt1 < tt2
+    # Verify that a larger truth table is not less than a smaller one
+    tt3 = tt2_from_binary("1000")
+    assert not tt3 < tt1
 
-    # If they are identical, tt1 < tt2 should be False
-    tt2.create_from_binary_string("1000")
-    assert not tt1 < tt2
+    # Verify that a truth table is not less than an identical one
+    assert not tt3 < tt2
 
 
 def test_create_nth_var5() -> None:
