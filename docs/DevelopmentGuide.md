@@ -174,16 +174,6 @@ They will automatically execute clang-tidy on your code and highlight any issues
 In many cases, they also provide quick-fixes for these issues.
 Furthermore, they provide a command to automatically format your code according to the given style.
 
-:::{note}
-After configuring CMake, you can also run clang-tidy explicitly on a file by calling
-
-```console
-$ clang-tidy <FILE> -- -I <PATH_TO_INCLUDE_DIRECTORY>
-```
-
-where `<FILE>` is the file you want to analyze and `<PATH_TO_INCLUDE_DIRECTORY>` is the path to the `include` directory of the project.
-:::
-
 Our hook configuration also includes clang-format.
 If you have installed prek, it will automatically run clang-format on your code before each commit.
 If you do not have the hooks set up locally, the [pre-commit.ci](https://pre-commit.ci) bot will run clang-format on your code
@@ -207,6 +197,19 @@ $ nox -s cpp-lint
 It configures a compilation database and analyzes the C++ files that differ from `origin/main` -- the slice CI analyzes -- printing every finding and failing if there is one.
 Pass a revision to diff against that instead of `origin/main`, or `--all` to analyze every C++ file in the repository.
 clang-tidy itself comes from a PyPI wheel pinned to the version the workflow uses, so the session needs no system-wide LLVM installation.
+
+:::{note}
+To analyze one translation unit manually, first run the `cpp-lint` session above to configure the project and create its compilation database.
+With a matching clang-tidy version available on your `PATH`, run the following command from the repository root:
+
+```console
+$ clang-tidy -p build/cpp-lint src/aigverse/utils/bindings.cpp
+```
+
+Replace the example file with the translation unit you want to analyze.
+The compilation database supplies the compiler flags and dependency include paths from the CMake configuration.
+Use the Nox session for the full CI-equivalent check.
+:::
 
 ## Working on the Python project
 
