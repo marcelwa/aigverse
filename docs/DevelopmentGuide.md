@@ -586,7 +586,8 @@ $ choco install graphviz
 
 :::::
 
-You can build the documentation using the `nox` session `docs`.
+The documentation toolchain requires Python 3.13 or newer; the library itself still supports Python 3.11 and newer.
+You can build the documentation using the `nox` session `docs` (Python 3.13).
 
 ```console
 $ nox -s docs

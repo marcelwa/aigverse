@@ -420,7 +420,7 @@ def minimums(session: nox.Session) -> None:
         session.run("uv", "lock", "--refresh", env=env)
 
 
-@nox.session(reuse_venv=True)
+@nox.session(reuse_venv=True, venv_backend="uv", python="3.13")
 def docs(session: nox.Session) -> None:
     """Build the docs. Use "--non-interactive" to avoid serving. Pass "-b linkcheck" to check links."""
     # Check for graphviz installation
@@ -454,7 +454,7 @@ def docs(session: nox.Session) -> None:
     if serve:
         session.install("sphinx-autobuild")
 
-    env = {"UV_PROJECT_ENVIRONMENT": session.virtualenv.location}
+    env = {"UV_PROJECT_ENVIRONMENT": session.virtualenv.location, "UV_PYTHON": str(_venv_python(session))}
     # install build and docs dependencies on top of the existing environment
     session.run(
         "uv",
