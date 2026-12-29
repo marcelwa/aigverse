@@ -97,7 +97,7 @@ docs = [
     "matplotlib>=3.8",
     "myst-nb>=1.1.2",
     "pygraphviz>=1.9.0",
-    "sphinx>=8.2.3",
+    "sphinx>=9.2.0",
     "sphinx-autoapi>=3.3.3",
     "sphinx-copybutton>=0.5.2",
     "sphinx-design>=0.6.1",
@@ -203,7 +203,7 @@ wheel.py-api = "cp315t"
 
 [tool.uv]
 required-version = ">=0.13.4"
-constraint-dependencies = [ "pillow>=13.0.0" ]
+constraint-dependencies = [ "docutils>=0.23.1", "pillow>=13.0.0" ]
 cache-keys = [
     { file = "pyproject.toml" },
     { git = { commit = true, tags = true } },
@@ -212,8 +212,8 @@ cache-keys = [
 ]
 
 [tool.uv.dependency-groups]
-# Patched Soup Sieve releases require Python 3.11.5 or newer.
-docs = { requires-python = ">=3.11.5" }
+# Sphinx 9.2 supports the patched Docutils versions on Python 3.13+.
+docs = { requires-python = ">=3.13" }
 
 [tool.uv.sources]
 aigverse = { workspace = true }
