@@ -18,7 +18,7 @@ build:
       - (git --no-pager log --pretty="tformat:%s -- %b" -1 | grep -viq "skip ci") || exit 183
       # Skip docs build if there are no changes related to docs
       - |
-        if [ "$READTHEDOCS_VERSION_TYPE" = "external" ] && git diff --quiet origin/main -- docs/ .readthedocs.yaml pyproject.toml python/aigverse/ src/aigverse/ .github/contributing* .github/support*;
+        if [ "$READTHEDOCS_VERSION_TYPE" = "external" ] && git diff --quiet origin/main -- docs/ test/docs/ .readthedocs.yaml pyproject.toml python/aigverse/ src/aigverse/ .github/contributing* .github/support*;
         then
           exit 183;
         fi
@@ -42,4 +42,5 @@ build:
         && make -C "$HOME/abc" -j"$(nproc)" ABC_USE_NO_READLINE=1 OPTFLAGS=-O0
     build:
       html:
-        - AIGVERSE_ABC="$HOME/abc/abc" uv run --frozen --python 3.13 --no-dev --group docs -m sphinx -T -b html -d docs/_build/doctrees -D language=en docs $READTHEDOCS_OUTPUT/html
+        - uv run --frozen --python 3.13 --no-dev --group docs --group test -m pytest test/docs --confcutdir=test/docs -o addopts=
+        - AIGVERSE_ABC="$HOME/abc/abc" uv run --frozen --python 3.13 --no-dev --group docs --group test -m sphinx -T -b html -d docs/_build/doctrees -D language=en docs $READTHEDOCS_OUTPUT/html

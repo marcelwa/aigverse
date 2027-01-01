@@ -455,7 +455,7 @@ def docs(session: nox.Session) -> None:
         session.install("sphinx-autobuild")
 
     env = {"UV_PROJECT_ENVIRONMENT": session.virtualenv.location, "UV_PYTHON": str(_venv_python(session))}
-    # install build and docs dependencies on top of the existing environment
+    # Install build, docs, and regression-test dependencies in the same environment.
     session.run(
         "uv",
         "sync",
@@ -464,6 +464,8 @@ def docs(session: nox.Session) -> None:
         "build",
         "--only-group",
         "docs",
+        "--only-group",
+        "test",
         env=env,
     )
 
@@ -476,16 +478,19 @@ def docs(session: nox.Session) -> None:
         *posargs,
     ]
 
-    session.run(
+    run_args = (
         "uv",
         "run",
-        "--no-dev",  # do not auto-install dev dependencies
+        "--no-dev",
+        "--group",
+        "docs",
+        "--group",
+        "test",
         "--no-build-isolation-package",
-        "aigverse",  # build the project without isolation
-        "sphinx-autobuild" if serve else "sphinx-build",
-        *shared_args,
-        env=env,
+        "aigverse",
     )
+    session.run(*run_args, "pytest", "test/docs", "--confcutdir=test/docs", "-o", "addopts=", env=env)
+    session.run(*run_args, "sphinx-autobuild" if serve else "sphinx-build", *shared_args, env=env)
 
 
 @nox.session(reuse_venv=True, venv_backend="uv")

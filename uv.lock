@@ -82,6 +82,7 @@ dev = [
     { name = "vcs-versioning" },
 ]
 docs = [
+    { name = "docutils", marker = "python_full_version >= '3.13'" },
     { name = "furo", marker = "python_full_version >= '3.13'" },
     { name = "graphviz", marker = "python_full_version >= '3.13'" },
     { name = "matplotlib", marker = "python_full_version >= '3.13'" },
@@ -176,6 +177,7 @@ dev = [
     { name = "vcs-versioning", specifier = "~=2.6.0" },
 ]
 docs = [
+    { name = "docutils", marker = "python_full_version >= '3.13'", specifier = ">=0.23.1" },
     { name = "furo", marker = "python_full_version >= '3.13'", specifier = ">=2024.8.6" },
     { name = "graphviz", marker = "python_full_version >= '3.13'", specifier = ">=0.20" },
     { name = "matplotlib", marker = "python_full_version >= '3.13'", specifier = ">=3.8" },
@@ -191,7 +193,7 @@ docs = [
     { name = "sphinx-autoapi", marker = "python_full_version >= '3.13'", specifier = ">=3.3.3" },
     { name = "sphinx-copybutton", marker = "python_full_version >= '3.13'", specifier = ">=0.5.2" },
     { name = "sphinx-design", marker = "python_full_version >= '3.13'", specifier = ">=0.6.1" },
-    { name = "sphinx-llm", marker = "python_full_version >= '3.13'", specifier = ">=0.4.1" },
+    { name = "sphinx-llm", marker = "python_full_version >= '3.13'", specifier = ">=1.2.0" },
     { name = "sphinxcontrib-svg2pdfconverter", marker = "python_full_version >= '3.13'", specifier = ">=1.2.3" },
     { name = "sphinxext-opengraph", marker = "python_full_version >= '3.13'", specifier = ">=0.9.1" },
     { name = "torch", marker = "python_full_version >= '3.13'", specifier = ">=2.2.0" },

@@ -91,6 +91,7 @@ test = [
 docs = [
     { include-group = "adapters" },
     { include-group = "torch" },
+    "docutils>=0.23.1",
     "furo>=2024.8.6",
     "graphviz>=0.20",
     # kept in step with the `examples` group so `nox -s minimums` resolves one floor
@@ -101,7 +102,7 @@ docs = [
     "sphinx-autoapi>=3.3.3",
     "sphinx-copybutton>=0.5.2",
     "sphinx-design>=0.6.1",
-    "sphinx-llm>=0.4.1",
+    "sphinx-llm>=1.2.0",
     "sphinxcontrib-svg2pdfconverter>=1.2.3",
     "sphinxext-opengraph>=0.9.1",
 ]
