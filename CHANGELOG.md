@@ -10,6 +10,10 @@ releases may include breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- 🐛 Preserve notebook figures, API anchors, and asset links in Markdown documentation ([#682]) ([**@marcelwa**])
+
 ## [0.2.0] - 2026-12-26
 
 See the [upgrade guide](UPGRADING.md#020) for migration instructions.
@@ -341,6 +345,7 @@ _If you are upgrading: please see [`UPGRADING.md`](UPGRADING.md#010)._
 
 <!-- PR links -->
 
+[#682]: https://github.com/marcelwa/aigverse/pull/682
 [#667]: https://github.com/marcelwa/aigverse/pull/667
 [#666]: https://github.com/marcelwa/aigverse/pull/666
 [#664]: https://github.com/marcelwa/aigverse/pull/664
