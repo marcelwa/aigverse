@@ -9,7 +9,20 @@
 
 from __future__ import annotations
 
+import re
 from importlib import metadata
+from pathlib import Path
+from posixpath import relpath
+from shutil import copyfile
+from typing import TYPE_CHECKING
+from urllib.parse import quote
+
+from docutils import nodes
+from sphinx import addnodes
+from sphinx_llm.txt import resolve_markdown_targets
+
+if TYPE_CHECKING:
+    from sphinx.application import Sphinx
 
 try:
     version = metadata.version("aigverse")
@@ -44,7 +57,14 @@ extensions = [
     "sphinxcontrib.inkscapeconverter",
 ]
 
-llms_txt_description = "aigverse is a Python library for working with logic networks, synthesis, and optimization."
+llms_txt_description = (
+    f"aigverse {release} is a Python library for working with logic networks, synthesis, and optimization."
+)
+llms_txt_markdown_docinfo = True
+markdown_anchor_sections = True
+markdown_anchor_signatures = True
+# Export after HTML so notebook outputs and published assets are ready.
+llms_txt_build_parallel = False
 
 source_suffix = [".rst", ".md"]
 
@@ -104,6 +124,10 @@ nb_execution_mode = "cache"
 nb_mime_priority_overrides = [
     # builder name, mime type, priority
     ("latex", "image/svg+xml", 15),
+    ("llms-markdown", "text/markdown", 0),
+    ("llms-markdown", "image/svg+xml", 1),
+    ("llms-markdown", "image/png", 2),
+    ("llms-markdown", "text/plain", 3),
 ]
 
 copybutton_prompt_text = r"(?:\(\.?venv\) )?(?:\[.*\] )?\$ "
@@ -195,3 +219,71 @@ latex_domain_indices = False
 latex_docclass = {
     "howto": "IEEEtran",
 }
+
+
+def resolve_markdown_links(app: Sphinx, doctree: nodes.document, _docname: str) -> None:
+    """Point exported Markdown at its anchors and the HTML build's assets.
+
+    Args:
+        app: The Sphinx application.
+        doctree: The resolved document tree.
+        _docname: The document's path relative to the source directory.
+    """
+    if app.builder.name != "llms-markdown":
+        return
+
+    for link in doctree.findall(nodes.reference):
+        if "refid" in link:
+            link["internal"] = True
+    for image in doctree.findall(nodes.image):
+        asset = app.env.images.get(image["uri"])
+        if asset is not None:
+            image["uri"] = "sphinx-local-asset:" + quote(f"_images/{asset[1]}")
+    for download in doctree.findall(addnodes.download_reference):
+        if "filename" in download:
+            download["refuri"] = "sphinx-local-asset:" + quote(f"_downloads/{download['filename']}")
+
+
+def publish_markdown_assets(app: Sphinx, exception: Exception | None) -> None:
+    """Publish missing images and resolve asset URLs at each Markdown output location.
+
+    Args:
+        app: The Sphinx application.
+        exception: The build failure, if any.
+    """
+    output = Path(app.outdir)
+    if exception or app.builder.name not in {"html", "dirhtml"} or not (output / "llms.txt").is_file():
+        return
+
+    # The exporter materializes document links separately but leaves asset URLs untouched.
+    # Resolve only the asset destinations marked by the Markdown doctree hook.
+    pages = {output / "llms.txt", output / "llms-full.txt"}
+    for docname in app.env.found_docs:
+        targets, _ = resolve_markdown_targets(app.builder.name, docname, app.config.llms_txt_suffix_mode, output)
+        pages.update(targets.values())
+
+    for page in pages:
+        if not page.is_file():
+            continue
+        content = page.read_text(encoding="utf-8")
+        directory = page.parent.relative_to(output).as_posix()
+        updated = re.sub(
+            r"(?<=\]\()sphinx-local-asset:(_(?:images|downloads)/[^\s)]+)",
+            lambda match, directory=directory: relpath(match[1], directory),
+            content,
+        )
+        if updated != content:
+            page.write_text(updated, encoding="utf-8")
+
+    for uri, (_, name) in app.env.images.items():
+        source = Path(app.srcdir) / uri
+        target = output / "_images" / name
+        if source.is_file() and not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(source, target)
+
+
+def setup(app: Sphinx) -> None:
+    """Configure Markdown export links."""
+    app.connect("doctree-resolved", resolve_markdown_links)
+    app.connect("build-finished", publish_markdown_assets, priority=110)
